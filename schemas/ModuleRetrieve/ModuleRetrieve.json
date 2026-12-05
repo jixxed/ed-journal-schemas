@@ -37,6 +37,7 @@
     },
     "Hot" : {
       "title" : "Hot",
+      "description": "Removed in the Law and Disorder update",
       "type" : "boolean",
       "examples" : [ false, true ]
     },
@@ -69,5 +70,5 @@
     }
   },
   "additionalProperties" : false,
-  "required" : [ "MarketID", "Slot", "RetrievedItem", "Ship", "ShipID", "Hot" ]
+  "required" : [ "MarketID", "Slot", "RetrievedItem", "Ship", "ShipID" ]
 }

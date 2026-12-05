@@ -103,6 +103,30 @@
       "description": "If Scan stage >= 3",
       "type" : "number",
       "examples" : [ 100.0, 98.854958, 98.80484 ]
+    },
+    "GlobalFine" : {
+      "title" : "GlobalFine",
+      "description": "",
+      "type" : "number",
+      "examples" : [ 0 ]
+    },
+    "GlobalBounty" : {
+      "title" : "GlobalBounty",
+      "description": "",
+      "type" : "number",
+      "examples" : [ 0 ]
+    },
+    "LocalUnconfirmedFactionFine" : {
+      "title" : "LocalUnconfirmedFactionFine",
+      "description": "",
+      "type" : "number",
+      "examples" : [ 0 ]
+    },
+    "LocalUnconfirmedFactionBounty" : {
+      "title" : "LocalUnconfirmedFactionBounty",
+      "description": "",
+      "type" : "number",
+      "examples" : [ 0 ]
     }
   },
   "additionalProperties" : false,

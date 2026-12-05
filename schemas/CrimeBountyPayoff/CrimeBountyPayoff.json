@@ -1,0 +1,63 @@
+{
+  "$schema" : "https://json-schema.org/draft/2020-12/schema",
+  "type" : "object",
+  "description": "When written: when paying off a bounty",
+  "extends" : { "$ref": "../_Event.json"},
+  "allOf": [{ "$ref": "../_Event.json"}],
+  "properties" : {
+    "WasGlobalPayoff" : {
+      "title" : "WasGlobalPayoff",
+      "type" : "integer",
+      "examples" : [ 0 ]
+    },
+    "Jurisdictions" : {
+      "title" : "Jurisdictions",
+      "type" : "array",
+      "default": null,
+      "items" : {
+        "type" : "object",
+        "properties" : {
+          "Type" : {
+            "title" : "Type",
+            "type" : "string",
+            "examples" : [ "Faction" ]
+          },
+          "Name" : {
+            "title" : "Name",
+            "type" : "string",
+            "examples" : [ "Alice", "Bob", "Mallory" ]
+          },
+          "Type" : {
+            "title" : "Type",
+            "type" : "string",
+            "examples" : [ "Pilots' Federation Local Branch", "Bob", "Mallory" ]
+          },
+          "FactionID" : {
+            "title" : "FactionID",
+            "type" : "integer",
+            "examples" : [ 3932277478106 ]
+          },
+          "CrimeTier" : {
+            "title" : "CrimeTier",
+            "type" : "integer",
+            "examples" : [ 3, 0, 1 ]
+          },
+          "Bounty" : {
+            "title" : "Bounty",
+            "type" : "integer",
+            "examples" : [ 1000, 0 ]
+          },
+          "Fine" : {
+            "title" : "Fine",
+            "type" : "integer",
+            "examples" : [ 1000, 0 ]
+          }
+        },
+        "additionalProperties" : false,
+        "required" : [ "Type", "Name", "FactionID", "CrimeTier", "Bounty", "Fine" ]
+      }
+    }
+},
+  "additionalProperties" : false,
+  "required" : [ "WasGlobalPayoff", "Jurisdictions" ]
+}

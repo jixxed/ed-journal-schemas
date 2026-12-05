@@ -76,6 +76,7 @@
           "Hot" : {
             "title" : "Hot",
             "type" : "boolean",
+            "description": "Removed in the Law and Disorder update",
             "examples" : [ false, true ]
           },
           "EngineerModifications" : {
@@ -104,7 +105,7 @@
           }
         },
         "additionalProperties" : false,
-        "required" : [ "Name", "StorageSlot", "BuyPrice", "Hot" ]
+        "required" : [ "Name", "StorageSlot", "BuyPrice" ]
       }
     }
   },

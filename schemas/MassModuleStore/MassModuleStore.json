@@ -44,7 +44,7 @@
           },
           "Hot" : {
             "title" : "Hot",
-            "description": "If there is a fine/bounty associated with the module",
+            "description": "Removed in the Law and Disorder update",
             "type" : "boolean",
             "examples" : [ false ]
           },
@@ -68,7 +68,7 @@
           }
         },
         "additionalProperties" : false,
-        "required" : [ "Slot", "Name", "Hot" ]
+        "required" : [ "Slot", "Name" ]
       }
     }
   },

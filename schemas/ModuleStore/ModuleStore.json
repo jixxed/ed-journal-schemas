@@ -44,6 +44,7 @@
     },
     "Hot" : {
       "title" : "Hot",
+      "description": "Removed in the Law and Disorder update",
       "type" : "boolean",
       "examples" : [ false ]
     },

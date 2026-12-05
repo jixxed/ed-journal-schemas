@@ -240,7 +240,7 @@
     },
     "Hot" : {
       "title" : "Hot",
-      "description": "If wanted at startup",
+      "description": "Removed in the Law and Disorder update",
       "type" : "boolean",
       "examples" : [ true ]
     }
