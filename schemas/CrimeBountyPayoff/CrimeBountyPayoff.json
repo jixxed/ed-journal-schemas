@@ -20,22 +20,24 @@
           "Type" : {
             "title" : "Type",
             "type" : "string",
-            "examples" : [ "Faction" ]
+            "examples" : [ "Faction", "Power" ]
           },
           "Name" : {
             "title" : "Name",
             "type" : "string",
-            "examples" : [ "Alice", "Bob", "Mallory" ]
-          },
-          "Type" : {
-            "title" : "Type",
-            "type" : "string",
-            "examples" : [ "Pilots' Federation Local Branch", "Bob", "Mallory" ]
+            "examples" : [ "Sidewinder Syndicate", "Felicia Winters", "Pilots' Federation Local Branch" ]
           },
           "FactionID" : {
             "title" : "FactionID",
+            "description": "Written when Type = Faction",
             "type" : "integer",
             "examples" : [ 3932277478106 ]
+          },
+          "PowerID" : {
+            "title" : "PowerID",
+            "description": "Written when Type = Power",
+            "type" : "integer",
+            "examples" : [ 200070 ]
           },
           "CrimeTier" : {
             "title" : "CrimeTier",
@@ -54,10 +56,10 @@
           }
         },
         "additionalProperties" : false,
-        "required" : [ "Type", "Name", "FactionID", "CrimeTier", "Bounty", "Fine" ]
+        "required" : [ "Type", "Name", "CrimeTier", "Bounty", "Fine" ]
       }
     }
-},
+  },
   "additionalProperties" : false,
   "required" : [ "WasGlobalPayoff", "Jurisdictions" ]
 }
