@@ -1,0 +1,55 @@
+{
+  "$schema" : "https://json-schema.org/draft/2020-12/schema",
+  "type" : "object",
+  "description": "When written: when a crime is recorded against the player",
+  "extends" : { "$ref": "../_Event.json"},
+  "allOf": [{ "$ref": "../_Event.json"}],
+  "properties" : {
+    "Jurisdictions" : {
+      "title" : "Jurisdictions",
+      "type" : "array",
+      "default": null,
+      "items" : {
+        "type" : "object",
+        "properties" : {
+          "Type" : {
+            "title" : "Type",
+            "type" : "string",
+            "examples" : [ "Faction", "Power" ]
+          },
+          "Name" : {
+            "title" : "Name",
+            "type" : "string",
+            "examples" : [ "Sidewinder Syndicate", "Felicia Winters", "Pilots' Federation Local Branch" ]
+          },
+          "FactionID" : {
+            "title" : "FactionID",
+            "description": "Written when Type = Faction",
+            "type" : "integer",
+            "examples" : [ 3932277478106 ]
+          },
+          "PowerID" : {
+            "title" : "PowerID",
+            "description": "Written when Type = Power",
+            "type" : "integer",
+            "examples" : [ 200070 ]
+          },
+          "ConfirmedBounty" : {
+            "title" : "ConfirmedBounty",
+            "type" : "integer",
+            "examples" : [ 20000, 0 ]
+          },
+          "ConfirmedFine" : {
+            "title" : "ConfirmedFine",
+            "type" : "integer",
+            "examples" : [ 1000, 0 ]
+          }
+        },
+        "additionalProperties" : false,
+        "required" : [ "Type", "Name", "ConfirmedBounty", "ConfirmedFine" ]
+      }
+    }
+  },
+  "additionalProperties" : false,
+  "required" : [ "Jurisdictions" ]
+}

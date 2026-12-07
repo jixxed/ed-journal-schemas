@@ -12,6 +12,7 @@
     },
     "Faction" : {
       "title" : "Faction",
+      "description": "Removed in the Law and Disorder update",
       "type" : "string",
       "examples" : [ "Pilot Syndicate 4", "United Latorioson Labour", "Galileo Corporation" ]
     },
@@ -22,11 +23,13 @@
     },
     "Bounty" : {
       "title" : "Bounty",
+      "description": "Removed in the Law and Disorder update",
       "type" : "integer",
       "examples" : [ 1000, 1500, 2000 ]
     },
     "Fine" : {
       "title" : "Fine",
+      "description": "Removed in the Law and Disorder update",
       "type" : "integer",
       "examples" : [ 250, 500, 100 ]
     },
@@ -34,8 +37,57 @@
       "title" : "Victim_Localised",
       "type" : "string",
       "examples" : [ "Charge Port", "Sentry Skimmer", "Ground Turret" ]
+    },
+    "Jurisdictions" : {
+      "title" : "Jurisdictions",
+      "type" : "array",
+      "default": null,
+      "items" : {
+        "type" : "object",
+        "properties" : {
+          "Type" : {
+            "title" : "Type",
+            "type" : "string",
+            "examples" : [ "Faction", "Power" ]
+          },
+          "Name" : {
+            "title" : "Name",
+            "type" : "string",
+            "examples" : [ "Sidewinder Syndicate", "Felicia Winters", "Pilots' Federation Local Branch" ]
+          },
+          "FactionID" : {
+            "title" : "FactionID",
+            "description": "Written when Type = Faction",
+            "type" : "integer",
+            "examples" : [ 3932277478106 ]
+          },
+          "PowerID" : {
+            "title" : "PowerID",
+            "description": "Written when Type = Power",
+            "type" : "integer",
+            "examples" : [ 200070 ]
+          },
+          "Bounty" : {
+            "title" : "Bounty",
+            "type" : "integer",
+            "examples" : [ 1000, 0 ]
+          },
+          "Confirmed" : {
+            "title" : "Confirmed",
+            "type" : "boolean",
+            "examples" : [ true, false ]
+          },
+          "Hostile" : {
+            "title" : "Hostile",
+            "type" : "boolean",
+            "examples" : [ true, false ]
+          }
+        },
+        "additionalProperties" : false,
+        "required" : [ "Type", "Name", "Bounty", "Confirmed", "Hostile" ]
+      }
     }
   },
   "additionalProperties" : false,
-  "required" : [ "CrimeType", "Faction" ]
+  "required" : [ "CrimeType" ]
 }

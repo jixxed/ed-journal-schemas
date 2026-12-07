@@ -127,6 +127,18 @@
       "description": "",
       "type" : "number",
       "examples" : [ 0 ]
+    },
+    "LocalUnconfirmedPowerFine" : {
+      "title" : "LocalUnconfirmedPowerFine",
+      "description": "",
+      "type" : "number",
+      "examples" : [ 0 ]
+    },
+    "LocalUnconfirmedPowerBounty" : {
+      "title" : "LocalUnconfirmedPowerBounty",
+      "description": "",
+      "type" : "number",
+      "examples" : [ 0 ]
     }
   },
   "additionalProperties" : false,

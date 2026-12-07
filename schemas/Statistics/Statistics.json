@@ -379,6 +379,96 @@
           "title" : "Profiles_Cloned",
           "type" : "integer",
           "examples" : [ 197, 198, 200 ]
+        },
+        "PP2_Fines" : {
+          "title" : "PP2_Fines",
+          "type" : "integer",
+          "examples" : [ 4 ]
+        },
+        "PP2_Total_Fines" : {
+          "title" : "PP2_Total_Fines",
+          "type" : "integer",
+          "examples" : [ 1800 ]
+        },
+        "PP2_Bounties_Received" : {
+          "title" : "PP2_Bounties_Received",
+          "type" : "integer",
+          "examples" : [ 2 ]
+        },
+        "PP2_Total_Bounties" : {
+          "title" : "PP2_Total_Bounties",
+          "type" : "integer",
+          "examples" : [ 20000 ]
+        },
+        "PP2_Highest_Bounty" : {
+          "title" : "PP2_Highest_Bounty",
+          "type" : "integer",
+          "examples" : [ 15000 ]
+        },
+        "pfb_received" : {
+          "title" : "pfb_received",
+          "type" : "integer",
+          "examples" : [ 0 ]
+        },
+        "pfb_total" : {
+          "title" : "pfb_total",
+          "type" : "integer",
+          "examples" : [ 0 ]
+        },
+        "pfb_highest" : {
+          "title" : "pfb_highest",
+          "type" : "integer",
+          "examples" : [ 0 ]
+        },
+        "Total_Cleared_Unclaimed_Bounties" : {
+          "title" : "Total_Cleared_Unclaimed_Bounties",
+          "type" : "integer",
+          "examples" : [ 80000 ]
+        },
+        "Total_Cleared_Unclaimed_Crimes" : {
+          "title" : "Total_Cleared_Unclaimed_Crimes",
+          "type" : "integer",
+          "examples" : [ 6 ]
+        },
+        "Payoff_shipscan_Count" : {
+          "title" : "Payoff_shipscan_Count",
+          "type" : "integer",
+          "examples" : [ 2 ]
+        },
+        "Payoff_shipscan_Total" : {
+          "title" : "Payoff_shipscan_Total",
+          "type" : "integer",
+          "examples" : [ 25800 ]
+        },
+        "Payoff_contact_Count" : {
+          "title" : "Payoff_contact_Count",
+          "type" : "integer",
+          "examples" : [ 4 ]
+        },
+        "Payoff_contact_Total" : {
+          "title" : "Payoff_contact_Total",
+          "type" : "integer",
+          "examples" : [ 89447 ]
+        },
+        "Payoff_underworld_Count" : {
+          "title" : "Payoff_underworld_Count",
+          "type" : "integer",
+          "examples" : [ 1 ]
+        },
+        "Payoff_underworld_Total" : {
+          "title" : "Payoff_underworld_Total",
+          "type" : "integer",
+          "examples" : [ 1000 ]
+        },
+        "Piracy_Demands_Total" : {
+          "title" : "Piracy_Demands_Total",
+          "type" : "integer",
+          "examples" : [ 2 ]
+        },
+        "Piracy_Demands_Trustworthy" : {
+          "title" : "Piracy_Demands_Trustworthy",
+          "type" : "integer",
+          "examples" : [ 2 ]
         }
       },
       "additionalProperties" : false,
@@ -395,27 +485,81 @@
         },
         "Black_Markets_Profits" : {
           "title" : "Black_Markets_Profits",
+          "description" : "Removed in the Law and Disorder update",
           "type" : "integer",
           "examples" : [ 167233, 650623, 798129 ]
         },
         "Resources_Smuggled" : {
           "title" : "Resources_Smuggled",
+          "description" : "Removed in the Law and Disorder update",
           "type" : "integer",
           "examples" : [ 51, 313, 575 ]
         },
         "Average_Profit" : {
           "title" : "Average_Profit",
+          "description" : "Removed in the Law and Disorder update",
           "type" : "number",
           "examples" : [ 9837.2352941176, 36145.722222222, 42006.789473684 ]
         },
         "Highest_Single_Transaction" : {
           "title" : "Highest_Single_Transaction",
+          "description" : "Removed in the Law and Disorder update",
           "type" : "integer",
           "examples" : [ 80970, 483390, 0 ]
+        },
+        "stolenGoods_Profits" : {
+          "title" : "stolenGoods_Profits",
+          "type" : "integer",
+          "examples" : [ 6174596594 ]
+        },
+        "stolenGoods_Qty" : {
+          "title" : "stolenGoods_Qty",
+          "type" : "integer",
+          "examples" : [ 158790 ]
+        },
+        "stolenGoods_Highest_Single_Transaction" : {
+          "title" : "stolenGoods_Highest_Single_Transaction",
+          "type" : "integer",
+          "examples" : [ 67051040 ]
+        },
+        "stolenGoods_Highest_ProfitPerItem" : {
+          "title" : "stolenGoods_Highest_ProfitPerItem",
+          "type" : "number",
+          "examples" : [ 106382 ]
+        },
+        "stolenGoods_Average_Profit" : {
+          "title" : "stolenGoods_Average_Profit",
+          "type" : "number",
+          "examples" : [ 38833940 ]
+        },
+        "illegalGoods_Profits" : {
+          "title" : "illegalGoods_Profits",
+          "type" : "integer",
+          "examples" : [ 1177292 ]
+        },
+        "illegalGoods_Qty" : {
+          "title" : "illegalGoods_Qty",
+          "type" : "integer",
+          "examples" : [ 453 ]
+        },
+        "illegalGoods_Highest_Single_Transaction" : {
+          "title" : "illegalGoods_Highest_Single_Transaction",
+          "type" : "integer",
+          "examples" : [ 503840 ]
+        },
+        "illegalGoods_Highest_ProfitPerItem" : {
+          "title" : "illegalGoods_Highest_ProfitPerItem",
+          "type" : "number",
+          "examples" : [ 6026 ]
+        },
+        "illegalGoods_Average_Profit" : {
+          "title" : "illegalGoods_Average_Profit",
+          "type" : "number",
+          "examples" : [ 168184 ]
         }
       },
       "additionalProperties" : false,
-      "required" : [ "Black_Markets_Traded_With", "Black_Markets_Profits", "Resources_Smuggled", "Average_Profit", "Highest_Single_Transaction" ]
+      "required" : [ "Black_Markets_Traded_With" ]
     },
     "Trading" : {
       "title" : "Trading",
