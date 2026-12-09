@@ -53,7 +53,12 @@
           "Name" : {
             "title" : "Name",
             "type" : "string",
-            "examples" : [ "Sidewinder Syndicate", "Felicia Winters", "Pilots' Federation Local Branch" ]
+            "examples" : [ "Sidewinder Syndicate", "Felicia Winters", "$faction_PilotsFederation;" ]
+          },
+          "Name_Localised" : {
+            "title" : "Name_Localised",
+            "type" : "string",
+            "examples" : [ "Pilots' Federation" ]
           },
           "FactionID" : {
             "title" : "FactionID",
@@ -66,6 +71,11 @@
             "description": "Written when Type = Power",
             "type" : "integer",
             "examples" : [ 200070 ]
+          },
+          "Fine" : {
+            "title" : "Fine",
+            "type" : "integer",
+            "examples" : [ 1000, 0 ]
           },
           "Bounty" : {
             "title" : "Bounty",
@@ -84,7 +94,7 @@
           }
         },
         "additionalProperties" : false,
-        "required" : [ "Type", "Name", "Bounty", "Confirmed", "Hostile" ]
+        "required" : [ "Type", "Name", "Confirmed", "Hostile" ]
       }
     }
   },
