@@ -10,6 +10,11 @@
       "type" : "integer",
       "examples" : [ 0 ]
     },
+    "MaxTierPaidOff" : {
+      "title" : "MaxTierPaidOff",
+      "type" : "integer",
+      "examples" : [ 0 ]
+    },
     "Jurisdictions" : {
       "title" : "Jurisdictions",
       "type" : "array",
