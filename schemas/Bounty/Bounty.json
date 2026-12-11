@@ -18,6 +18,11 @@
             "type" : "string",
             "examples" : [ "United HIP 20485 Nationalists", "Aristocrats of Latorioson", "Latorioson Vision Ltd" ]
           },
+          "Faction_Localised" : {
+            "title" : "Faction_Localised",
+            "type" : "string",
+            "examples" : [ "Pilots' Federation", "Frontline Solutions" ]
+          },
           "Reward" : {
             "title" : "Reward",
             "type" : "integer",
@@ -69,8 +74,7 @@
     },
     "SharedWithOthers" : {
       "title" : "SharedWithOthers",
-	  "description": "Not used for skimmers.",
-	  "description": "if credit for the kill is shared with other players, this has the number of other players involved",
+	  "description": "If credit for the kill is shared with other players, this has the number of other players involved",
       "type" : "integer",
       "examples" : [ 1 ]
     },
