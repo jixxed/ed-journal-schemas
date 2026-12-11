@@ -1,0 +1,11 @@
+[project]
+name = "ed-journal-schemas"
+version = "0.1.0"
+description = "Python Project containing dependencies to build Elite: Dangerous Journal Documentation using Zensical"
+authors = []
+requires-python = ">=3.14"
+dependencies = []
+
+
+[dependency-groups]
+dev = ["typos>=1.49.0", "zensical>=0.1.0"]
