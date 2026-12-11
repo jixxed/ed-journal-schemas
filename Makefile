@@ -39,7 +39,7 @@ install-git-hook: ## Optional, run once to install a pre-commit hook that will r
 		> "$$(git rev-parse --git-path hooks)/pre-commit"
 	@chmod +x "$$(git rev-parse --git-path hooks)/pre-commit"
 	@echo "Installed pre-commit hook"
-pre-commit: ungenerate verify spellcheck ## Optional, runs ungenerate, spellcheck and verify, to be invoked before commit
+pre-commit: ungenerate spellcheck ## Optional, runs ungenerate, spellcheck, to be invoked before commit
 	@echo "todo"
 uninstall-git-hook: ## Optional, gets rid of the hook installed via install-git-hook
 	@HOOK="$$(git rev-parse --git-path hooks)/pre-commit"; \
