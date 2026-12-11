@@ -122,7 +122,7 @@ def generate_markdown(schema: dict[str, Any], event_type: str) -> str:
     lines.append("## Properties")
     lines.append("")
     lines.append("| Property | Type | Description | Examples |")
-    lines.append("|---|---|---|---|---|")
+    lines.append("|---|---|---|---|")
     # Always present items
     lines.append(
         f"| `timestamp`{REQUIRED_FRAGMENT} | `string` | RFC3339-compliant Zulu-time Timestamp | `2022-09-11T22:00:45Z`, `2022-09-12T08:54:21Z` |"
