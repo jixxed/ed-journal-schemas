@@ -7,3 +7,34 @@
 .md-footer-meta__inner {
   max-width: none;
 }
+
+/*
+ * Schema action buttons rendered from Markdown. Reuse the built-in
+ * content-button styling and add a visible label to the right of the icon.
+ */
+.schema-actions {
+  margin: 0.4rem 0 0.8rem;
+}
+
+.schema-actions > p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.schema-actions .schema-actions__button {
+  float: none;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.3rem 0.55rem;
+  font-size: 0.7rem;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.schema-actions .schema-actions__button .twemoji {
+  --md-icon-size: 0.9rem;
+}

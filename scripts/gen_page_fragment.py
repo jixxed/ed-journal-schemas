@@ -18,6 +18,10 @@ from typing import Any
 SCHEMAS_DIR = Path(__file__).resolve().parent.parent / "schemas"
 EVENT_SCHEMA = SCHEMAS_DIR / "_Event.json"
 GENERATED_MARKER = "<!-- GENERATED FILE. DO NOT MODIFY BY HAND -->\n\n"
+RAW_SCHEMA_BASE = (
+    "https://raw.githubusercontent.com/jixxed/ed-journal-schemas/main/schemas"
+)
+HISTORY_BASE = "https://github.com/jixxed/ed-journal-schemas/commits/main/schemas"
 
 
 def anchor(text: str) -> str:
@@ -272,6 +276,21 @@ def render_table(table: Table, level: int = 2) -> str:
     return "\n".join(lines)
 
 
+def render_actions(event_type: str) -> str:
+    """Return the per-page action buttons for an event fragment."""
+    schema_url = f"{RAW_SCHEMA_BASE}/{event_type}/{event_type}.json"
+    history_url = f"{HISTORY_BASE}/{event_type}"
+    attributes = "{ data-search-exclude .md-content__button .schema-actions__button target=_blank rel=noopener }"
+    return (
+        '<div class="schema-actions" markdown>\n\n'
+        f'[:material-file-code: <span class="schema-actions__label">View schema</span>]({schema_url})'
+        f"{attributes}\n"
+        f'[:material-history: <span class="schema-actions__label">View History</span>]({history_url})'
+        f"{attributes}\n\n"
+        "</div>\n"
+    )
+
+
 def build_fragment(
     schema: dict[str, Any],
     event_type: str,
@@ -296,7 +315,10 @@ def build_fragment(
             '!!! warning ""\n    This schema currently does not provide a description'
         )
 
-    return f"{description}\n\n{render_table(Table('Properties', rows, children))}\n"
+    return (
+        f"{render_actions(event_type)}\n"
+        f"{description}\n\n{render_table(Table('Properties', rows, children))}\n"
+    )
 
 
 def main() -> None:
