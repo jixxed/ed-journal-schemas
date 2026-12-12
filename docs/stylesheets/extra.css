@@ -1,4 +1,11 @@
 /*
+ * Turn on smooth scrolling so its harder to lose track when clicking on nested objects within a Properties table
+ */
+html {
+  scroll-behavior: smooth;
+}
+
+/*
  * Stretch the main layout, header and footer to fill the viewport.
  */
 .md-main__inner,
