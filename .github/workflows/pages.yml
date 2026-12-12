@@ -2,7 +2,7 @@ name: Deploy Documentation
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
@@ -40,10 +40,7 @@ jobs:
         uses: actions/configure-pages@v6
 
       - name: Build documentation
-        run: uv run zensical build --clean --strict
-
-      - name: cp public files
-        run: cp -r public/. site/
+        run: make ci
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
@@ -59,4 +56,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5 
+        uses: actions/deploy-pages@v5
