@@ -31,7 +31,7 @@ dev: install generate ## Generate all the stubs, then start a local dev-server
 ci: install generate ## Target invoked by CI.
 
 spellcheck: ## Run spellchecking with typos
-
+	uv run typos .
 install-git-hook: ## Optional, run once to install a pre-commit hook that will run the pre-commit make target
 	@mkdir -p "$$(git rev-parse --git-path hooks)"
 	@printf '%s\n' \
