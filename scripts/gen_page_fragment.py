@@ -74,6 +74,21 @@ def resolve(
     return target, document, base_dir
 
 
+def ref_name(schema: dict[str, Any]) -> str | None:
+    """Return the definition name targeted by a schema's $ref, if any."""
+    ref = schema.get("$ref")
+
+    if ref is None:
+        return None
+
+    file_name, _, pointer = ref.partition("#")
+
+    if pointer:
+        return pointer.rstrip("/").rsplit("/", 1)[-1]
+
+    return Path(file_name).stem if file_name else None
+
+
 def is_object(schema: dict[str, Any]) -> bool:
     return schema.get("type") == "object"
 
@@ -121,6 +136,7 @@ def collect_rows(
     required: list[str],
     row_prefix: str,
     table_path: str,
+    seen_tables: set[str],
 ) -> tuple[list[Row], list[Table]]:
     required_names = set(required)
     rows: list[Row] = []
@@ -141,7 +157,9 @@ def collect_rows(
             title = None
 
             if is_object(item):
-                title = f"{table_path}.{key}" if table_path else key
+                title = ref_name(schema["items"]) or (
+                    f"{table_path}.{key}" if table_path else key
+                )
 
             rows.append(
                 Row(
@@ -154,7 +172,8 @@ def collect_rows(
                 )
             )
 
-            if title is not None:
+            if title is not None and title not in seen_tables:
+                seen_tables.add(title)
                 child_rows, child_children = collect_rows(
                     item_document,
                     item_dir,
@@ -162,13 +181,16 @@ def collect_rows(
                     item.get("required", []),
                     "",
                     f"{title}[]",
+                    seen_tables,
                 )
                 children.append(Table(title, child_rows, child_children))
 
             continue
 
         if is_object(schema):
-            object_path = f"{table_path}.{key}" if table_path else key
+            object_path = ref_name(raw_schema) or (
+                f"{table_path}.{key}" if table_path else key
+            )
             rows.append(
                 Row(
                     name=name,
@@ -180,15 +202,18 @@ def collect_rows(
                 )
             )
 
-            child_rows, child_children = collect_rows(
-                schema_document,
-                schema_dir,
-                schema.get("properties", {}),
-                schema.get("required", []),
-                "",
-                object_path,
-            )
-            children.append(Table(object_path, child_rows, child_children))
+            if object_path not in seen_tables:
+                seen_tables.add(object_path)
+                child_rows, child_children = collect_rows(
+                    schema_document,
+                    schema_dir,
+                    schema.get("properties", {}),
+                    schema.get("required", []),
+                    "",
+                    object_path,
+                    seen_tables,
+                )
+                children.append(Table(object_path, child_rows, child_children))
             continue
 
         rows.append(
@@ -261,7 +286,9 @@ def build_fragment(
     properties = {**base_properties, **schema.get("properties", {})}
     required = [*base_schema["required"], *schema.get("required", [])]
 
-    rows, children = collect_rows(schema, source_dir, properties, required, "", "")
+    rows, children = collect_rows(
+        schema, source_dir, properties, required, "", "", set()
+    )
     description = schema.get("description", "").strip()
 
     if not description:
