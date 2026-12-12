@@ -1,0 +1,6 @@
+/*
+ * Override forcing to take up full width. Useful for both index page grid and for tables on Journal Event pages
+ */
+.md-main__inner {
+  max-width: none;
+}

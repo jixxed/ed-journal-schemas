@@ -35,7 +35,6 @@ class Row:
     required: bool
     description: str
     examples: list[Any]
-    anchor: str | None = None
     link: str | None = None
 
 
@@ -177,7 +176,6 @@ def collect_rows(
                     required=key in required_names,
                     description=description,
                     examples=examples,
-                    anchor=anchor(object_path),
                     link=object_path,
                 )
             )
@@ -187,11 +185,10 @@ def collect_rows(
                 schema_dir,
                 schema.get("properties", {}),
                 schema.get("required", []),
-                f"{name}.",
+                "",
                 object_path,
             )
-            rows.extend(child_rows)
-            children.extend(child_children)
+            children.append(Table(object_path, child_rows, child_children))
             continue
 
         rows.append(
@@ -212,7 +209,6 @@ def inline_code(value: str) -> str:
 
 
 def render_row(row: Row) -> str:
-    anchor_element = f'<a id="{row.anchor}"></a>' if row.anchor else ""
     type_name = inline_code(row.type)
 
     if row.link is not None:
@@ -226,7 +222,7 @@ def render_row(row: Row) -> str:
     )
 
     return (
-        f"| {anchor_element}{inline_code(row.name)} | {type_name} "
+        f"| {inline_code(row.name)} | {type_name} "
         f"| {format_description(row.description)} | {examples or '-'} |"
     )
 
@@ -270,7 +266,7 @@ def build_fragment(
 
     if not description:
         description = (
-            '!!! "warning"\n    This schema currently does not provide a description'
+            '!!! warning ""\n    This schema currently does not provide a description'
         )
 
     return f"{description}\n\n{render_table(Table('Properties', rows, children))}\n"

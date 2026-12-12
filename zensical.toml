@@ -11,7 +11,7 @@ repo_url = "https://github.com/jixxed/ed-journal-schemas"
 #edit_uri = "edit/main/docs/"
 
 
-# extra_css = ["stylesheets/extra.css"]
+extra_css = ["stylesheets/extra.css"]
 # extra_javascript = ["javascripts/extra.js"]
 
 [project.theme]
