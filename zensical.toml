@@ -12,7 +12,7 @@ repo_url = "https://github.com/jixxed/ed-journal-schemas"
 
 
 extra_css = ["stylesheets/extra.css"]
-# extra_javascript = ["javascripts/extra.js"]
+extra_javascript = ["javascripts/extra.js"]
 
 [project.theme]
 # custom_dir = "overrides"

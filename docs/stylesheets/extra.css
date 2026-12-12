@@ -1,6 +1,9 @@
 /*
- * Override forcing to take up full width. Useful for both index page grid and for tables on Journal Event pages
+ * Stretch the main layout, header and footer to fill the viewport.
  */
-.md-main__inner {
+.md-main__inner,
+.md-header__inner,
+.md-footer__inner,
+.md-footer-meta__inner {
   max-width: none;
 }
