@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := build
 SCHEMA_NAMES := $(filter-out common,$(notdir $(patsubst %/,%,$(dir $(wildcard schemas/*/*.json))))) # all */*.json files under schemas, excluding common/common.json
 
-PAGE_FRAGMENTS := $(addprefix includes/gen/page_fragments/,$(addsuffix .md,$(SCHEMA_NAMES)))
+PAGE_FRAGMENT_DIR := includes/gen/page_fragments
 CARD_FRAGMENTS := $(addprefix includes/gen/card_fragments/,$(addsuffix .fragment.md,$(SCHEMA_NAMES)))
 DOCS_PAGES := $(addprefix docs/,$(addsuffix .md,$(SCHEMA_NAMES)))
 
@@ -9,17 +9,19 @@ DOCS_PAGES := $(addprefix docs/,$(addsuffix .md,$(SCHEMA_NAMES)))
 # A real command (not literal text) so it can both write a file and feed cmp.
 DOC_PAGE_CONTENT = printf '%s\n' '\# $(1)' '' '--8<-- "gen/page_fragments/$(1).md"'
 
-.PHONY: clean help install generate ungenerate verify dev ci spellcheck install-hooks uninstall-hooks
+.PHONY: clean help install generate page-fragments ungenerate verify dev ci spellcheck install-hooks uninstall-hooks
 clean: ungenerate ## Delete any generated and dist files (modified stub files are retained)
 	rm -rf includes/gen
 	rm -rf site
 help: ## Show this help
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 install: ## Sync Python dependencies via uv
 	uv sync
 build: ## Builds the static site with Zensical WITHOUT GENERATING files
 	uv run zensical build
-generate: $(PAGE_FRAGMENTS) $(CARD_FRAGMENTS) $(DOCS_PAGES) ## Generates markdown stubs and markdown fragments for every event type
+page-fragments: ## Generates markdown fragments for every event type
+	@uv run scripts/gen_page_fragment.py --output-dir $(PAGE_FRAGMENT_DIR) $(SCHEMA_NAMES)
+generate: page-fragments $(CARD_FRAGMENTS) $(DOCS_PAGES) ## Generates markdown stubs and markdown fragments for every event type
 	cat includes/gen/card_fragments/*.fragment.md > includes/gen/card_fragments/_cards.md
 ungenerate: ## Detects any markdown files identical to generated stubs and removes them
 	@set -e; \
@@ -54,12 +56,7 @@ uninstall-git-hook: ## Optional, gets rid of the hook installed via install-git-
 # -- autogen files below
 
 define SCHEMA_RULES
-includes/gen/page_fragments/$(1).md: schemas/$(1)/$(1).json
-	@mkdir -p $$(@D)
-	@echo "<!-- GENERATED FILE. DO NOT MODIFY BY HAND -->" > $$@
-	uv run scripts/gen_page_fragment.py $$< >> $$@
-
-includes/gen/card_fragments/$(1).fragment.md: schemas/$(1)/$(1).json
+includes/gen/card_fragments/$(1).fragment.md: schemas/$(1)/$(1).json scripts/gen_card_fragment.py
 	@mkdir -p $$(@D)
 	uv run scripts/gen_card_fragment.py $$< > $$@
 

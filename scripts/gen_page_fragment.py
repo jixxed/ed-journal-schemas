@@ -1,204 +1,301 @@
 #!/usr/bin/env python3
 """
-gen_page_fragment [path to schema JSON]
+gen_page_fragment --output-dir DIR schema ...
 
-Prints the markdown fragment to stdout.
-Any errors result in a non-zero exit code.
+Writes one Markdown fragment per event schema.
+
+NOTE: This script was implemented with the help of generative AI, using Opencode with Big Pickle. 0rwx:WRITE
 """
 
+import argparse
+import html
 import json
-from os.path import basename
-import sys
+import re
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-# Static properties inherited from _Event.json
-INHERITED_PROPERTIES = {
-    "timestamp": {
-        "title": "timestamp",
-        "description": "Timestamp in UTC, ISO 8601",
-        "type": "string",
-        "format": "date-time",
-        "examples": [
-            "2022-09-11T22:00:45Z",
-            "2022-09-12T08:54:21Z",
-            "2022-09-12T08:54:24Z",
-        ],
-    },
-    "event": {
-        "title": "event",
-        "type": "string",
-        "examples": [
-            "AfmuRepairs",
-            "FSDJump",
-            "Location",
-        ],
-    },
-}
-
-INHERITED_REQUIRED = {"timestamp", "event"}
+SCHEMAS_DIR = Path(__file__).resolve().parent.parent / "schemas"
+EVENT_SCHEMA = SCHEMAS_DIR / "_Event.json"
+GENERATED_MARKER = "<!-- GENERATED FILE. DO NOT MODIFY BY HAND -->\n\n"
 
 
-def markdown_cell(value: str) -> str:
-    """Escape characters that would break a Markdown table."""
-    return (
-        value.replace("\\", "\\\\")
-        .replace("|", "\\|")
-        .replace("\n", " ")
-        .replace("\r", "")
-    )
+def anchor(text: str) -> str:
+    """Return the anchor generated for a Markdown heading."""
+    text = re.sub(r"[^\w\s-]", "", text.lower())
+    return re.sub(r"[-\s]+", "-", text).strip("-")
+
+
+@dataclass
+class Row:
+    """One row in a property table."""
+
+    name: str
+    type: str
+    required: bool
+    description: str
+    examples: list[Any]
+    anchor: str | None = None
+    link: str | None = None
+
+
+@dataclass
+class Table:
+    """A property table and any tables for arrays of objects below it."""
+
+    title: str
+    rows: list[Row] = field(default_factory=list)
+    children: list["Table"] = field(default_factory=list)
+
+
+def resolve(
+    schema: dict[str, Any],
+    document: dict[str, Any],
+    base_dir: Path,
+) -> tuple[dict[str, Any], dict[str, Any], Path]:
+    """Follow a schema's $ref, returning the target and its context."""
+    ref = schema.get("$ref")
+
+    if ref is None:
+        return schema, document, base_dir
+
+    file_name, _, pointer = ref.partition("#")
+
+    if file_name:
+        path = base_dir / file_name
+        document = json.loads(path.read_text(encoding="utf-8"))
+        base_dir = path.parent
+
+    target: Any = document
+
+    if pointer:
+        for token in pointer.lstrip("/").split("/"):
+            target = target[token]
+
+    return target, document, base_dir
+
+
+def is_object(schema: dict[str, Any]) -> bool:
+    return schema.get("type") == "object"
+
+
+def scalar_type(schema: dict[str, Any]) -> str:
+    schema_type = schema.get("type")
+
+    if schema_type:
+        return schema_type
+
+    branches = schema.get("anyOf")
+
+    if branches:
+        types = [branch.get("type", "unknown") for branch in branches]
+        return " | ".join(dict.fromkeys(types))
+
+    return "unknown"
+
+
+def array_type(item: dict[str, Any]) -> str:
+    if is_object(item):
+        return "array"
+
+    return f"array<{scalar_type(item)}>"
+
+
+def format_description(description: str) -> str:
+    return html.escape(description).replace("\n", "<br>").replace("|", "&#124;")
+
+
+def format_example(value: Any) -> str:
+    if isinstance(value, str):
+        return value
+
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def collect_rows(
+    document: dict[str, Any],
+    base_dir: Path,
+    properties: dict[str, Any],
+    required: list[str],
+    row_prefix: str,
+    table_path: str,
+) -> tuple[list[Row], list[Table]]:
+    required_names = set(required)
+    rows: list[Row] = []
+    children: list[Table] = []
+
+    for key, raw_schema in properties.items():
+        schema, schema_document, schema_dir = resolve(raw_schema, document, base_dir)
+        name = f"{row_prefix}{key}"
+        description = schema.get("description", "")
+        examples = schema.get("examples", [])
+
+        if schema.get("type") == "array":
+            item, item_document, item_dir = resolve(
+                schema["items"],
+                schema_document,
+                schema_dir,
+            )
+            title = None
+
+            if is_object(item):
+                title = f"{table_path}.{key}" if table_path else key
+
+            rows.append(
+                Row(
+                    name=name,
+                    type=array_type(item),
+                    required=key in required_names,
+                    description=description,
+                    examples=examples,
+                    link=title,
+                )
+            )
+
+            if title is not None:
+                child_rows, child_children = collect_rows(
+                    item_document,
+                    item_dir,
+                    item.get("properties", {}),
+                    item.get("required", []),
+                    "",
+                    f"{title}[]",
+                )
+                children.append(Table(title, child_rows, child_children))
+
+            continue
+
+        if is_object(schema):
+            object_path = f"{table_path}.{key}" if table_path else key
+            rows.append(
+                Row(
+                    name=name,
+                    type="object",
+                    required=key in required_names,
+                    description=description,
+                    examples=examples,
+                    anchor=anchor(object_path),
+                    link=object_path,
+                )
+            )
+
+            child_rows, child_children = collect_rows(
+                schema_document,
+                schema_dir,
+                schema.get("properties", {}),
+                schema.get("required", []),
+                f"{name}.",
+                object_path,
+            )
+            rows.extend(child_rows)
+            children.extend(child_children)
+            continue
+
+        rows.append(
+            Row(
+                name=name,
+                type=scalar_type(schema),
+                required=key in required_names,
+                description=description,
+                examples=examples,
+            )
+        )
+
+    return rows, children
 
 
 def inline_code(value: str) -> str:
-    """Format a value as inline Markdown code."""
-    delimiter = "`"
-    while delimiter in value:
-        delimiter += "`"
-
-    padding = " " if value.startswith("`") or value.endswith("`") else ""
-    return f"{delimiter}{padding}{value}{padding}{delimiter}"
+    return f"`{value}`"
 
 
-def format_type(prop: dict[str, Any]) -> str:
-    """Extract a readable type representation."""
-    prop_type = prop.get("type")
+def render_row(row: Row) -> str:
+    anchor_element = f'<a id="{row.anchor}"></a>' if row.anchor else ""
+    type_name = inline_code(row.type)
 
-    if isinstance(prop_type, list):
-        return " | ".join(prop_type)
+    if row.link is not None:
+        type_name += f" of [{inline_code(row.link)}](#{anchor(row.link)})"
 
-    if prop_type:
-        return str(prop_type)
+    if row.required:
+        type_name += '<span style="color: orange" title="required">*</span>'
 
-    if "$ref" in prop:
-        return f"Reference: {prop['$ref']}"
+    examples = "<br>".join(
+        inline_code(format_example(example)) for example in row.examples
+    )
 
-    return "—"
-
-
-def format_examples(prop: dict[str, Any]) -> str:
-    """Format examples as comma-separated inline code values."""
-    examples = prop.get("examples", [])
-
-    if not isinstance(examples, list):
-        return ""
-
-    formatted = []
-
-    for example in examples:
-        value = json.dumps(
-            example,
-            ensure_ascii=False,
-            separators=(",", ":"),
-        )
-        formatted.append(inline_code(value))
-
-    return ", ".join(formatted)
+    return (
+        f"| {anchor_element}{inline_code(row.name)} | {type_name} "
+        f"| {format_description(row.description)} | {examples or '-'} |"
+    )
 
 
-REQUIRED_FRAGMENT = '<span style="color: orange" title="required" >*</span>'
+def render_table(table: Table, level: int = 2) -> str:
+    title = table.title if level == 2 else inline_code(table.title)
+    lines = [
+        f"{'#' * level} {title}",
+        "",
+        "| Name | Type | Description | Examples |",
+        "| --- | --- | --- | --- |",
+    ]
 
-
-def generate_markdown(schema: dict[str, Any], event_type: str) -> str:
-    """Generate the Markdown documentation fragment."""
-
-    lines: list[str] = []
-
-    # Description
-    if "description" in schema and len(schema["description"]) > 0:
-        description = schema["description"]
-        if not isinstance(description, str):
-            raise ValueError("description must be a string")
-        lines.append(description)
+    if table.rows:
+        lines.extend(render_row(row) for row in table.rows)
     else:
-        lines.append('!!! "warning"')
-        lines.append("    This schema currently does not provide a description")
+        lines.append("| | | No properties. | |")
 
-    # It is possible for schemas to not declare any properties (e.g. CockpitBreached)
-    properties = schema.get("properties", {})
-
-    required: list[str] = schema.get("required", [])
-
-    # Property table
-    lines.append("## Properties")
-    lines.append("")
-    lines.append("| Property | Type | Description | Examples |")
-    lines.append("|---|---|---|---|")
-    # Always present items
-    lines.append(
-        f"| `timestamp`{REQUIRED_FRAGMENT} | `string` | RFC3339-compliant Zulu-time Timestamp | `2022-09-11T22:00:45Z`, `2022-09-12T08:54:21Z` |"
-    )
-    lines.append(
-        f"| `event`{REQUIRED_FRAGMENT} | `string` | always `{event_type}` | `{event_type}` |"
-    )
-
-    for name, prop in properties.items():
-        if name in ["event", "timestamp"]:
-            continue
-
-        if not isinstance(prop, dict):
-            raise ValueError(f"Property '{name}' must be an object")
-
-        title = prop.get("title", name)
-        prop_type = format_type(prop)
-        is_required = name in required
-
-        title_cell = f"`{title}`"
-        if is_required:
-            title_cell += REQUIRED_FRAGMENT
-
-        prop_description = prop.get("description", "")
-        examples = format_examples(prop)
-
-        row: list[str] = [
-            title_cell,
-            inline_code(markdown_cell(prop_type)),
-            markdown_cell(str(prop_description)),
-            examples,
-        ]
-
-        lines.append("| " + " | ".join(row) + " |")
-
-    lines.append("")
+    for child in table.children:
+        lines.extend(["", render_table(child, level + 1)])
 
     return "\n".join(lines)
 
 
-def main() -> int:
-    if len(sys.argv) != 2:
-        print(
-            "Usage: gen_page_fragment [path to schema JSON]",
-            file=sys.stderr,
+def build_fragment(
+    schema: dict[str, Any],
+    event_type: str,
+    base_schema: dict[str, Any],
+    source_dir: Path,
+) -> str:
+    base_properties = dict(base_schema["properties"])
+    base_properties["event"] = {
+        **base_properties["event"],
+        "examples": [event_type],
+    }
+    properties = {**base_properties, **schema.get("properties", {})}
+    required = [*base_schema["required"], *schema.get("required", [])]
+
+    rows, children = collect_rows(schema, source_dir, properties, required, "", "")
+    description = schema.get("description", "").strip()
+
+    if not description:
+        description = (
+            '!!! "warning"\n    This schema currently does not provide a description'
         )
-        return 1
 
-    path = Path(sys.argv[1])
+    return f"{description}\n\n{render_table(Table('Properties', rows, children))}\n"
 
-    try:
-        with path.open("r", encoding="utf-8") as file:
-            schema = json.load(file)
 
-        if not isinstance(schema, dict):
-            raise ValueError("Schema root must be a JSON object")
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Render journal schemas as Markdown page fragments.",
+    )
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("schemas", nargs="+", help="Schema names under schemas/.")
+    args = parser.parse_args()
 
-        properties = schema.get("properties", {})
+    base_schema = json.loads(EVENT_SCHEMA.read_text(encoding="utf-8"))
+    args.output_dir.mkdir(parents=True, exist_ok=True)
 
-        if not isinstance(properties, dict):
-            raise ValueError("'properties' must be an object")
+    for name in args.schemas:
+        source = SCHEMAS_DIR / name / f"{name}.json"
+        schema = json.loads(source.read_text(encoding="utf-8"))
+        fragment = build_fragment(schema, name, base_schema, source.parent)
+        output = args.output_dir / f"{name}.md"
+        output.write_text(GENERATED_MARKER + fragment, encoding="utf-8")
 
-        required = schema.get("required", [])
-
-        if not isinstance(required, list):
-            raise ValueError("'required' must be an array")
-
-        markdown = generate_markdown(schema, path.stem.removesuffix(".json"))
-
-        print(markdown)
-        return 0
-
-    except (OSError, json.JSONDecodeError, ValueError) as error:
-        print(f"Error: {error}", file=sys.stderr)
-        return 1
+    print(f"Generated {len(args.schemas)} page fragments in {args.output_dir}")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

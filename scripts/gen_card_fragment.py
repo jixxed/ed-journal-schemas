@@ -37,7 +37,7 @@ def generate_markdown(schema: dict[str, Any], event_type: str) -> str:
 def main() -> int:
     if len(sys.argv) != 2:
         print(
-            "Usage: gen_page_fragment [path to schema JSON]",
+            "Usage: gen_card_fragment [path to schema JSON]",
             file=sys.stderr,
         )
         return 1
