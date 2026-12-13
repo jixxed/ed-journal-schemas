@@ -24,6 +24,7 @@ GRID_STYLE = (
 FRONTMATTER = """---
 title: Recent Changes
 icon: octicons/git-merge-16
+weight: -5
 toc_top_level: true
 search:
   exclude: true # no point searching the Changes page as the information is primarily present in each Event's page

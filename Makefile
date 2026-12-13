@@ -4,7 +4,7 @@ SCHEMA_NAMES := $(filter-out common,$(notdir $(patsubst %/,%,$(dir $(wildcard sc
 PAGE_FRAGMENT_DIR := includes/gen/page_fragments
 CARD_FRAGMENTS := $(addprefix includes/gen/card_fragments/,$(addsuffix .fragment.md,$(SCHEMA_NAMES)))
 DOCS_PAGES := $(addprefix docs/,$(addsuffix .md,$(SCHEMA_NAMES)))
-RECENT_CHANGES_PAGE := docs/000.recent.md
+RECENT_CHANGES_PAGE := docs/recent.md
 
 # This is used by generate's dependencies and ungenerate.
 # A real command (not literal text) so it can both write a file and feed cmp.
