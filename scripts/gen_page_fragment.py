@@ -11,17 +11,21 @@ import argparse
 import html
 import json
 import re
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-SCHEMAS_DIR = Path(__file__).resolve().parent.parent / "schemas"
+REPO_DIR = Path(__file__).resolve().parent.parent
+SCHEMAS_DIR = REPO_DIR / "schemas"
 EVENT_SCHEMA = SCHEMAS_DIR / "_Event.json"
 GENERATED_MARKER = "<!-- GENERATED FILE. DO NOT MODIFY BY HAND -->\n\n"
 RAW_SCHEMA_BASE = (
     "https://raw.githubusercontent.com/jixxed/ed-journal-schemas/main/schemas"
 )
 HISTORY_BASE = "https://github.com/jixxed/ed-journal-schemas/commits/main/schemas"
+COMMIT_BASE = "https://github.com/jixxed/ed-journal-schemas/commit"
+RECENT_COMMITS_LIMIT = 5
 
 
 def anchor(text: str) -> str:
@@ -291,6 +295,71 @@ def render_actions(event_type: str) -> str:
     )
 
 
+def escape_markdown(text: str) -> str:
+    """Escape characters that would otherwise change Markdown parsing."""
+    return re.sub(
+        r"([\\`*_\[\]<>&])",
+        lambda match: f"\\{match.group(1)}",
+        text,
+    )
+
+
+def recent_commits(
+    schema_file: Path,
+    limit: int = RECENT_COMMITS_LIMIT,
+) -> list[tuple[str, str, str, str]]:
+    """Return recent commits touching only the given schema file.
+
+    Each commit is returned as ``(hash, subject, committer, date)``. Merge
+    commits are skipped. The git pathspec is limited to the schema itself, so
+    changes to generated Markdown and documentation pages are not considered.
+    """
+    try:
+        result = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(REPO_DIR),
+                "log",
+                "--date-order",
+                "--no-merges",
+                f"-n{limit}",
+                "--format=%H%x00%s%x00%cn%x00%cs",
+                "--",
+                str(schema_file.relative_to(REPO_DIR)),
+            ],
+            capture_output=True,
+            check=True,
+            text=True,
+            encoding="utf-8",
+        )
+    except (FileNotFoundError, ValueError, subprocess.CalledProcessError):
+        return []
+
+    commits = []
+    for line in result.stdout.splitlines():
+        parts = line.split("\x00")
+        if len(parts) == 4:
+            commits.append((parts[0], parts[1], parts[2], parts[3]))
+    return commits
+
+
+def render_recent_changes(schema_file: Path) -> str:
+    """Return a Markdown list of recent commits for a schema, or an empty string."""
+    commits = recent_commits(schema_file)
+    if not commits:
+        return ""
+
+    lines = ["## Recent Changes", ""]
+    for commit_hash, subject, committer, date in commits:
+        url = f"{COMMIT_BASE}/{commit_hash}"
+        lines.append(
+            f"- [{escape_markdown(subject)}]({url}) — "
+            f"{escape_markdown(committer)}, on {date}"
+        )
+    return "\n".join(lines) + "\n"
+
+
 def build_fragment(
     schema: dict[str, Any],
     event_type: str,
@@ -318,6 +387,7 @@ def build_fragment(
     return (
         f"{render_actions(event_type)}\n"
         f"{description}\n\n{render_table(Table('Properties', rows, children))}\n"
+        f"\n{render_recent_changes(source_dir / f'{event_type}.json')}"
     )
 
 

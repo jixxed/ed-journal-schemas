@@ -4,6 +4,7 @@ site
 
 # Autogen'd files
 includes/gen
+docs/000.recent.md
 
 # IDE and editor files
 .idea/

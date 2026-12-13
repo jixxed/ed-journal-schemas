@@ -20,6 +20,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+        with:
+          # Full history is needed to list recent schema changes on each page.
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v7
