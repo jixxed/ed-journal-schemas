@@ -5,6 +5,8 @@ search:
   exclude: true # no point searching the Index page as the information is primarily present in each Event's page
 ---
 
+asdf
+
 # Elite: Dangerous Journal Schemas
 
 Below is a list of all tracked Journal events. Click on the relevant button, or use the search bar / `Ctrl+K` to find the event.
