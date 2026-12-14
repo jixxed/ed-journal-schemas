@@ -7,9 +7,6 @@ site_author = "jixxed"
 copyright = "Copyright &copy; 2026 Jixxed and contributors · Apache-2.0"
 
 repo_url = "https://github.com/jixxed/ed-journal-schemas"
-#repo_name = "user/repo"
-#edit_uri = "edit/main/docs/"
-
 
 extra_css = ["stylesheets/extra.css"]
 extra_javascript = ["javascripts/extra.js"]
@@ -21,42 +18,21 @@ custom_dir = "overrides"
 favicon = "https://edomh.nl/images/appicon256.png"
 language = "en"
 features = [
-    "announce.dismiss",
-    # "content.action.edit",
-    # "content.action.view",
-    "content.code.annotate",
     "content.code.copy",
     "content.code.select",
-    "content.footnote.tooltips",
     "content.tabs.link",
     "content.tooltips",
-    # "header.autohide",
-    # "navigation.expand",
     "navigation.footer",
-    "navigation.indexes",
     "navigation.instant",
     "navigation.instant.prefetch",
-    # "navigation.instant.progress",
     "navigation.path",
-    # "navigation.prune",
     "navigation.sections",
-    # "navigation.tabs",
-    # "navigation.tabs.sticky",
     "navigation.top",
     "navigation.tracking",
     "search.highlight",
-    # "toc.follow",
-    # "toc.integrate",
 ]
 
 logo = "https://edomh.nl/images/appicon256.png"
-
-# [project.theme.icon]
-# logo = "lucide/smile"
-
-# [project.theme.font]
-# text = "Inter"
-# code = "Jetbrains Mono"
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme)"
@@ -83,32 +59,16 @@ link = "https://github.com/jixxed/ed-journal-schemas"
 icon = "fontawesome/solid/house"
 link = "https://edomh.nl/"
 
-[project.markdown_extensions.zensical.extensions.glightbox]
-
 [project.markdown_extensions]
-abbr = {}
 admonition = {}
 attr_list = {}
-def_list = {}
-footnotes = {}
 md_in_html = {}
 toc.permalink = true
-pymdownx.arithmatex.generic = true
-pymdownx.betterem = {}
-pymdownx.caret = {}
-pymdownx.details = {}
 pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
 pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
 pymdownx.highlight.anchor_linenums = true
 pymdownx.highlight.line_spans = "__span"
 pymdownx.highlight.pygments_lang_class = true
-pymdownx.inlinehilite = {}
-pymdownx.keys = {}
-pymdownx.magiclink = {}
-pymdownx.mark = {}
-pymdownx.smartsymbols = {}
 pymdownx.snippets.base_path = "includes"
 pymdownx.tabbed.alternate_style = true
 pymdownx.tabbed.combine_header_slug = true
-pymdownx.tasklist.custom_checkbox = true
-pymdownx.tilde = {}
