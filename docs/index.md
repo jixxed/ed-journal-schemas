@@ -5,7 +5,7 @@ search:
   exclude: true # no point searching the Index page as the information is primarily present in each Event's page
 ---
 
-asdf with itnentional typo
+asdf with intentional typo: teh
 
 # Elite: Dangerous Journal Schemas
 
