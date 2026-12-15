@@ -58,8 +58,8 @@
             "examples" : [ "Unknown", "Internal Security Service", "System Authority Vessel" ]
           }
         },
-        "additionalProperties" : false,
-        "required" : [ "KillerName", "KillerShip", "KillerRank" ]
+        "required": [ "KillerName", "KillerShip", "KillerRank" ],
+        "additionalProperties": false
       }
     }
   },
