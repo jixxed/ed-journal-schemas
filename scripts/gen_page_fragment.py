@@ -129,7 +129,7 @@ def format_description(description: str) -> str:
 
 def format_example(value: Any) -> str:
     if isinstance(value, str):
-        return value
+        return value or ""
 
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
@@ -238,7 +238,13 @@ def collect_rows(
 
 
 def inline_code(value: str) -> str:
-    return f"`{value}`"
+    """Render a literal value as an HTML code element.
+
+    Raw HTML avoids empty or backtick-containing Markdown code spans breaking
+    the surrounding table cell. Pipes are escaped so tables stay intact.
+    """
+    escaped = html.escape(value, quote=False).replace("|", "&#124;")
+    return f"<code>{escaped}</code>"
 
 
 def render_row(row: Row) -> str:
@@ -333,7 +339,7 @@ def recent_commits(
             text=True,
             encoding="utf-8",
         )
-    except (FileNotFoundError, ValueError, subprocess.CalledProcessError):
+    except FileNotFoundError, ValueError, subprocess.CalledProcessError:
         return []
 
     commits = []
