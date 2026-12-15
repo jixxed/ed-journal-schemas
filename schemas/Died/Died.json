@@ -35,28 +35,32 @@
       "type" : "array",
       "default": null,
       "items" : {
-        "KillerName" : {
-          "title" : "KillerName",
-          "type" : "string",
-          "examples" : [ "Cmdr Alice", "$UNKNOWN;", "Cmdr Bob" ]
+        "type" : "object",
+        "properties" : {
+          "KillerName" : {
+            "title" : "KillerName",
+            "type" : "string",
+            "examples" : [ "Cmdr Alice", "$UNKNOWN;", "Cmdr Bob" ]
+          },
+          "KillerShip" : {
+            "title" : "KillerShip",
+            "type" : "string",
+            "examples" : [ "utilitysuit_class5", "ps_turretbasemedium02_6m", "scout_q" ]
+          },
+          "KillerRank" : {
+            "title" : "KillerRank",
+            "type" : "string",
+            "examples" : [ "Master", "Elite", "Deadly" ]
+          },
+          "KillerName_Localised" : {
+            "title" : "KillerName_Localised",
+            "type" : "string",
+            "examples" : [ "Unknown", "Internal Security Service", "System Authority Vessel" ]
+          }
         },
-        "KillerShip" : {
-          "title" : "KillerShip",
-          "type" : "string",
-          "examples" : [ "utilitysuit_class5", "ps_turretbasemedium02_6m", "scout_q" ]
-        },
-        "KillerRank" : {
-          "title" : "KillerRank",
-          "type" : "string",
-          "examples" : [ "Master", "Elite", "Deadly" ]
-        },
-        "KillerName_Localised" : {
-          "title" : "KillerName_Localised",
-          "type" : "string",
-          "examples" : [ "Unknown", "Internal Security Service", "System Authority Vessel" ]
-        }
-      },
-      "required" : [ "KillerName", "KillerShip", "KillerRank" ]
+        "additionalProperties" : false,
+        "required" : [ "KillerName", "KillerShip", "KillerRank" ]
+      }
     }
   },
   "additionalProperties" : false,
