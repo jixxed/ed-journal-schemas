@@ -21,16 +21,16 @@ html {
  * sync with the new width.
  */
 .md-sidebar--primary {
-  width: 13.0rem;
+  width: 13.75rem;
 }
 
 @media screen and (max-width: 76.234375em) {
   [dir="ltr"] .md-sidebar--primary {
-    left: -13.0rem;
+    left: -13.75rem;
   }
 
   [dir="rtl"] .md-sidebar--primary {
-    right: -13.0rem;
+    right: -13.75em;
   }
 
   [data-md-toggle="drawer"]:checked ~ .md-container .md-sidebar--primary {
@@ -39,6 +39,16 @@ html {
 
   [dir="rtl"] [data-md-toggle="drawer"]:checked ~ .md-container .md-sidebar--primary {
     transform: translateX(-13.4rem);
+  }
+}
+
+@supports selector(::-webkit-scrollbar) {
+  [dir="ltr"] .md-sidebar--primary .md-sidebar__inner {
+    padding-right: unset;
+  }
+
+  [dir="rtl"] .md-sidebar--primary .md-sidebar__inner {
+    padding-right: unset;
   }
 }
 
