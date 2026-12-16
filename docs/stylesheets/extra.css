@@ -1,0 +1,135 @@
+/*
+ * Turn on smooth scrolling so its harder to lose track when clicking on nested objects within a Properties table
+ */
+html {
+  scroll-behavior: smooth;
+}
+
+/*
+ * Stretch the main layout, header and footer to fill the viewport.
+ */
+.md-main__inner,
+.md-header__inner,
+.md-footer__inner,
+.md-footer-meta__inner {
+  max-width: none;
+}
+
+/*
+ * Widen only the left navigation sidebar; the right TOC sidebar uses the
+ * theme's default width. Keep the mobile drawer offset and open transform in
+ * sync with the new width.
+ */
+.md-sidebar--primary {
+  width: 13.75rem;
+}
+
+@media screen and (max-width: 76.234375em) {
+  [dir="ltr"] .md-sidebar--primary {
+    left: -13.75rem;
+  }
+
+  [dir="rtl"] .md-sidebar--primary {
+    right: -13.75em;
+  }
+
+  [data-md-toggle="drawer"]:checked ~ .md-container .md-sidebar--primary {
+    transform: translateX(13.4rem);
+  }
+
+  [dir="rtl"] [data-md-toggle="drawer"]:checked ~ .md-container .md-sidebar--primary {
+    transform: translateX(-13.4rem);
+  }
+}
+
+@supports selector(::-webkit-scrollbar) {
+  [dir="ltr"] .md-sidebar--primary .md-sidebar__inner {
+    padding-right: unset;
+  }
+
+  [dir="rtl"] .md-sidebar--primary .md-sidebar__inner {
+    padding-right: unset;
+  }
+}
+
+/*
+ * Reduce the navbar repository button from the theme's fixed 11.5rem width.
+ * A static width keeps the label from being ellipsized. 
+ */
+.md-header__source {
+  width: 7rem;
+  max-width: 7rem;
+}
+
+/*
+ * Schema property tables: keep names, types, and examples readable.
+ * Descriptions remain wrapped; the table scrolls horizontally on small screens.
+ */
+.md-typeset__table {
+  display: block;
+}
+
+.md-typeset__table table:not([class]) {
+  display: table;
+  width: max-content;
+  min-width: 100%;
+  table-layout: auto;
+}
+
+.md-typeset table:not([class]) th,
+.md-typeset table:not([class]) td {
+  vertical-align: top;
+}
+
+.md-typeset table:not([class]) th:nth-child(1),
+.md-typeset table:not([class]) td:nth-child(1),
+.md-typeset table:not([class]) th:nth-child(2),
+.md-typeset table:not([class]) td:nth-child(2) {
+  white-space: nowrap;
+}
+
+.md-typeset table:not([class]) td:nth-child(3) {
+  min-width: 16rem;
+  white-space: normal;
+}
+
+.md-typeset table:not([class]) th:nth-child(4),
+.md-typeset table:not([class]) td:nth-child(4) {
+  min-width: 10rem;
+  white-space: normal;
+}
+
+.md-typeset table:not([class]) td:nth-child(4) code {
+  white-space: nowrap;
+}
+
+/*
+ * Schema action buttons rendered from Markdown. Reuse the built-in
+ * content-button styling and add a visible label to the right of the icon.
+ */
+.schema-actions {
+  margin: 0.4rem 0 0.8rem;
+}
+
+.schema-actions > p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.schema-actions .schema-actions__button {
+  float: none;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.3rem 0.55rem;
+  font-size: 0.7rem;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.schema-actions .schema-actions__button .twemoji {
+  --md-icon-size: 0.9rem;
+}

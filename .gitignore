@@ -1,10 +1,10 @@
-# Dependencies
-node_modules/
-yarn.lock
 
 # Build output
-dist/
-build/
+site
+
+# Autogen'd files
+includes/gen
+docs/recent.md
 
 # IDE and editor files
 .idea/
@@ -19,30 +19,4 @@ Thumbs.db
 .env.local
 .env.*.local
 
-# Logs
-logs/
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# Coverage directory used by tools like istanbul
-coverage/
-
-# Optional npm cache directory
-.npm
-
-# Optional eslint cache
-.eslintcache
-
-# Optional REPL history
-.node_repl_history
-
-# Output of 'npm pack'
-*.tgz
-
-# Yarn Integrity file
-.yarn-integrity
-
-# Local Netlify folder
-.netlify 
+__pycache__
