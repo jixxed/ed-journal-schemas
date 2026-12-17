@@ -3,8 +3,6 @@ name: Deploy Documentation
 on:
   push:
     branches: ["main"]
-  pull_request:
-    branches: ["main"]
   workflow_dispatch:
 
 # Default to read-only. Each job requests the additional scopes it needs.
