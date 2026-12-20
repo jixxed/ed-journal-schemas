@@ -37,28 +37,28 @@
       "items" : {
         "type" : "object",
         "properties" : {
-          "KillerName" : {
-            "title" : "KillerName",
+          "Name" : {
+            "title" : "Name",
             "type" : "string",
             "examples" : [ "Cmdr Alice", "$UNKNOWN;", "Cmdr Bob" ]
           },
-          "KillerShip" : {
-            "title" : "KillerShip",
+          "Ship" : {
+            "title" : "Ship",
             "type" : "string",
             "examples" : [ "utilitysuit_class5", "ps_turretbasemedium02_6m", "scout_q" ]
           },
-          "KillerRank" : {
-            "title" : "KillerRank",
+          "Rank" : {
+            "title" : "Rank",
             "type" : "string",
             "examples" : [ "Master", "Elite", "Deadly" ]
           },
-          "KillerName_Localised" : {
-            "title" : "KillerName_Localised",
+          "Name_Localised" : {
+            "title" : "Name_Localised",
             "type" : "string",
             "examples" : [ "Unknown", "Internal Security Service", "System Authority Vessel" ]
           }
         },
-        "required": [ "KillerName", "KillerShip", "KillerRank" ],
+        "required": [ "Name", "Ship", "Rank" ],
         "additionalProperties": false
       }
     }
