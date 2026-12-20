@@ -44,6 +44,7 @@ class Row:
     description: str
     examples: list[Any]
     link: str | None = None
+    description_codeblock: bool = False
 
 
 @dataclass
@@ -123,8 +124,13 @@ def array_type(item: dict[str, Any]) -> str:
     return f"array<{scalar_type(item)}>"
 
 
-def format_description(description: str) -> str:
-    return html.escape(description).replace("\n", "<br>").replace("|", "&#124;")
+def format_description(description: str, codeblock: bool = False) -> str:
+    escaped = html.escape(description).replace("\n", "<br>").replace("|", "&#124;")
+
+    if codeblock:
+        return f"<pre>{escaped}</pre>"
+
+    return escaped
 
 
 def format_example(value: Any) -> str:
@@ -155,6 +161,10 @@ def collect_rows(
         name = f"{row_prefix}{key}"
         description = schema.get("description", "")
         examples = schema.get("examples", [])
+        description_codeblock = bool(
+            raw_schema.get("x-description-codeblock", False)
+            or schema.get("x-description-codeblock", False)
+        )
 
         if schema.get("type") == "array":
             item, item_document, item_dir = resolve(
@@ -177,6 +187,7 @@ def collect_rows(
                     description=description,
                     examples=examples,
                     link=title,
+                    description_codeblock=description_codeblock,
                 )
             )
 
@@ -207,6 +218,7 @@ def collect_rows(
                     description=description,
                     examples=examples,
                     link=object_path,
+                    description_codeblock=description_codeblock,
                 )
             )
 
@@ -231,6 +243,7 @@ def collect_rows(
                 required=key in required_names,
                 description=description,
                 examples=examples,
+                description_codeblock=description_codeblock,
             )
         )
 
@@ -262,7 +275,8 @@ def render_row(row: Row) -> str:
 
     return (
         f"| {inline_code(row.name)} | {type_name} "
-        f"| {format_description(row.description)} | {examples or '-'} |"
+        f"| {format_description(row.description, row.description_codeblock)} "
+        f"| {examples or '-'} |"
     )
 
 
