@@ -22,6 +22,10 @@ Your changes should happen to files located under `docs`. Each Schema gets a fil
 
 To start up a dev server, run `make dev`.
 
+**NOTE**: `make build` (and therefore `make ci`) post-processes the generated search index with `scripts/enrich_search_index.py`, which is **part of the build**: it must be committed together with the `Makefile` change that calls it, otherwise `make ci` fails on a fresh checkout. What it delivers is better odds, not a guarantee — searching for a word from the middle of a joined event name is a ranking outcome, so the page can still be pushed off the first result page by other matches. Measured on the current index (278 event pages, whether the page appears on the first result page): searching the last word of the name finds it for 137 pages before and 256 after; a word from the middle of the name finds it for 32 before and 66 after; searching the joined name itself (`buyammo`) and the exact name (`BuyAmmo`) stays at 278 before and after.
+
+The dev-server writes its own search index and has no hook for that step, so on `make dev` those partial-word searches will not find the pages. To get production-like search locally, run `make enrich` in a second terminal, and run it again after each edit (the dev-server overwrites the index whenever something changes).
+
 After you have made your changes, run `make pre-commit`. This will remove any of the unmodified stub files again, followed by a spell-checking run.
 
 **TIP**: using `make install-git-hook` you can install a git precommit hook, which will run `make pre-commit` for you whenever you do a git commit. Can be removed again with `make uninstall-git-hook`.

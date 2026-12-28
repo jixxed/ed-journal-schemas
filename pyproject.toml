@@ -8,4 +8,4 @@ dependencies = []
 
 
 [dependency-groups]
-dev = ["typos>=1.49.0", "zensical>=0.1.0"]
+dev = ["typos>=1.49.0", "zensical==0.1.6"]

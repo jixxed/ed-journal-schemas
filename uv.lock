@@ -27,7 +27,7 @@ dev = [
 [package.metadata.requires-dev]
 dev = [
     { name = "typos", specifier = ">=1.49.0" },
-    { name = "zensical", specifier = ">=0.1.0" },
+    { name = "zensical", specifier = "==0.1.6" },
 ]
 
 [[package]]
