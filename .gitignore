@@ -2,6 +2,9 @@
 # Build output
 site
 
+# Scratch copies the search-worker patch works on (see the patch-search target)
+.build/
+
 # Autogen'd files
 includes/gen
 docs/recent.md

@@ -1,2 +1,4 @@
 [files]
-extend-exclude = ["*.json"]
+# The search-worker drift fixtures are minified bundles kept so CI can prove the
+# patch guards still fail; their mangled identifiers are not prose.
+extend-exclude = ["*.json", "scripts/tests/fixtures/*.min.js"]
