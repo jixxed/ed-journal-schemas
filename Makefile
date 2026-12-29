@@ -17,7 +17,7 @@ SEARCH_PATCHED := $(SEARCH_BUILD_DIR)/search.worker.patched.min.js
 # A real command (not literal text) so it can both write a file and feed cmp.
 DOC_PAGE_CONTENT = printf '%s\n' '\# $(1)' '' '--8<-- "gen/page_fragments/$(1).md"'
 
-.PHONY: clean help install build enrich patch-search guard-search deploy-search page-fragments recent-changes generate ungenerate dev ci test test-search-guards spellcheck install-git-hook pre-commit uninstall-git-hook
+.PHONY: clean help install build enrich patch-search guard-search perf-search deploy-search page-fragments recent-changes generate ungenerate dev ci test test-search-guards spellcheck install-git-hook pre-commit uninstall-git-hook
 clean: ungenerate ## Delete any generated and dist files (modified stub files are retained)
 	rm -rf includes/gen
 	rm -rf site
@@ -32,6 +32,7 @@ build: ## Builds the static site with Zensical WITHOUT GENERATING files. Run `ma
 	$(MAKE) enrich
 	$(MAKE) patch-search
 	$(MAKE) guard-search
+	$(MAKE) perf-search
 	$(MAKE) deploy-search
 enrich: ## Post-processes the built search index so joined event names match their word parts
 	@uv run scripts/enrich_search_index.py $(SEARCH_INDEX)
@@ -48,7 +49,9 @@ patch-search: ## Audits the shipped search worker for anchor drift and patches i
 	uv run scripts/search/patch_worker.py patch $(SEARCH_PRISTINE) $(SEARCH_PATCHED)
 guard-search: ## Proves the search patch is applied AND effective; if this does not pass, nothing deploys
 	@node scripts/search/guard_search_order.mjs
-deploy-search: guard-search ## Repoints the built site at the patched worker, under its own content hash (the deploy re-audits and re-guards before it installs anything)
+perf-search: ## Proves the search patch did not make searching slow (generous thresholds, see the file)
+	@node scripts/search/perf_check.mjs
+deploy-search: guard-search perf-search ## Repoints the built site at the patched worker, under its own content hash (the deploy re-audits the anchors, checks the patched worker carries the current chunk's stamp, and re-runs BOTH the behavioural guard and the performance gate before it installs anything)
 	@uv run scripts/search/patch_worker.py deploy site $(SEARCH_PATCHED) --pristine $(SEARCH_PRISTINE)
 test-search-guards: ## Proves the search guards still fail on the drift fixtures
 	@uv run scripts/tests/test_search_patch_guards.py
@@ -68,6 +71,7 @@ ci: install generate spellcheck build test ## Target invoked by CI.
 test: ## Runs the search-index regression test and the search-worker guards
 	@uv run scripts/test_enrich_search_index.py
 	@$(MAKE) guard-search
+	@$(MAKE) perf-search
 	@$(MAKE) test-search-guards
 	@node scripts/search/safety_sweep.mjs
 

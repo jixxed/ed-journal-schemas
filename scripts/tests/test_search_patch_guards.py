@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Prove the search-worker guards still fail when they should.
 
-The patcher's anchor audit and the behavioural guard are only worth having if
-they fail on a bundle that moved. Each case below feeds a deliberately broken
-variant (scripts/tests/fixtures/, regenerate with scripts/tests/make_drift_fixtures.py)
-to the guard that is supposed to catch it, and fails this test if the guard lets
-it through. A positive control at the end checks the real patched worker still
-passes, so a guard that fails everything cannot pass this test either.
+The patcher's anchor audit, the behavioural guard and the performance check are
+only worth having if they fail on a bundle that moved or a patch that misbehaves.
+Each case below feeds a deliberately broken variant (scripts/tests/fixtures/,
+regenerate with scripts/tests/make_drift_fixtures.py) to the check that is
+supposed to catch it, and fails this test if that check lets it through. A
+positive control at the start checks the real patched worker still passes, so a
+check that fails everything cannot pass this test either.
 
 Stdlib only: `uv run scripts/tests/test_search_patch_guards.py`.
 Needs `make build` (or `make patch-search`) to have run first.
@@ -15,6 +16,7 @@ Needs `make build` (or `make patch-search`) to have run first.
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -26,6 +28,7 @@ FIXTURES = os.path.join(HERE, "fixtures")
 PATCHER = os.path.join(REPO, "scripts", "search", "patch_worker.py")
 GUARD = os.path.join(REPO, "scripts", "search", "guard_search_order.mjs")
 SWEEP = os.path.join(REPO, "scripts", "search", "safety_sweep.mjs")
+PERF = os.path.join(REPO, "scripts", "search", "perf_check.mjs")
 PRISTINE = os.path.join(REPO, ".build", "search.worker.pristine.min.js")
 PATCHED = os.path.join(REPO, ".build", "search.worker.patched.min.js")
 REPO_INDEX = os.path.join(REPO, "site", "search.json")
@@ -233,6 +236,110 @@ def deploy_cases():
         check("and says so by name", "no search index" in out, out.strip()[:300])
 
 
+CHUNK = os.path.join(REPO, "scripts", "search", "tier_patch.js")
+# the same edit make_drift_fixtures.py uses to build worker.slow.min.js: a busy
+# wait on long queries only, so the perf gate has something to catch
+SLOW_SWAP = (
+    "function __tierApply(t,r,e){var l=t.query",
+    "function __tierApply(t,r,e){if(__tierInput&&__tierInput.length>100)"
+    "{var __t0=Date.now();while(Date.now()-__t0<40);}var l=t.query",
+)
+
+
+def stamp_cases():
+    """The stale-artifact hole the review demonstrated: a patch step that fails
+    leaves the PREVIOUS build's patched worker in .build, and deploy installs it
+    because the only provenance check compares a hash the failed step refreshed."""
+    pristine_name = hash_name(PRISTINE)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        # 1. the patched worker came from a different chunk than the one in the repo
+        slow_chunk = os.path.join(tmp, "slow_chunk.js")
+        chunk_src = open(CHUNK, encoding="utf-8").read()
+        if chunk_src.count(SLOW_SWAP[0]) != 1:
+            check("slow-chunk case: the chunk still has the tier-apply needle", False, "")
+            return
+        with open(slow_chunk, "w", encoding="utf-8", newline="") as handle:
+            handle.write(chunk_src.replace(*SLOW_SWAP))
+        slow_worker = os.path.join(tmp, "slow.min.js")
+        code, out = run([sys.executable, PATCHER, "patch", PRISTINE, slow_worker,
+                         "--chunk", slow_chunk])
+        check("a patched worker can be built from an alternative chunk", code == 0,
+              f"exit {code}: {out.strip()[:300]}")
+        site = make_site(tmp, PRISTINE, {"index.html": pristine_name}, index_src=REPO_INDEX)
+        code, out = run([sys.executable, PATCHER, "deploy", site, slow_worker,
+                         "--pristine", PRISTINE, "--chunk", CHUNK])
+        check("deploy refuses a patched worker built from a different chunk", code != 0,
+              f"exit {code}: {out.strip()[:300]}")
+        check("the refusal names both chunk stamps", "was built from chunk" in out, out.strip()[:400])
+        check("and installs nothing",
+              not os.path.exists(os.path.join(site, "assets", "javascripts", "workers",
+                                              hash_name(slow_worker))),
+              "a worker from another chunk was installed")
+
+        # 2. the same worker, but now the chunk it came from is the one supplied: the
+        #    stamp passes and the performance gate is what stops it
+        code, out = run([sys.executable, PATCHER, "deploy", site, slow_worker,
+                         "--pristine", PRISTINE, "--chunk", slow_chunk])
+        check("deploy runs the performance gate, not only the behavioural guard",
+              code != 0, f"exit {code}: {out.strip()[:300]}")
+        check("the refusal comes from the performance gate",
+              "performance gate" in out, out.strip()[:500])
+        check("and the gate names the slow query it tripped on", "200-token query" in out,
+              out.strip()[:500])
+        check("nothing was installed on the perf failure",
+              not os.path.exists(os.path.join(site, "assets", "javascripts", "workers",
+                                              hash_name(slow_worker))),
+              "a worker the performance gate rejected was installed")
+        check("the site still serves its own worker",
+              os.path.exists(os.path.join(site, "assets", "javascripts", "workers", pristine_name)),
+              "the site's worker was removed even though the deploy refused")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        # 3. a patched worker from before the stamp existed: provenance unknown
+        unmarked = os.path.join(tmp, "unmarked.min.js")
+        body = open(PATCHED, encoding="utf-8").read()
+        stripped = re.sub(r"/\*__chunk_sha256__:[0-9a-f]{12}\*/", "", body, count=1)
+        if stripped == body:
+            check("stamp case: the patched worker carries a chunk stamp", False, body[:200])
+            return
+        with open(unmarked, "w", encoding="utf-8", newline="") as handle:
+            handle.write(stripped)
+        site = make_site(tmp, PRISTINE, {"index.html": pristine_name}, index_src=REPO_INDEX)
+        code, out = run([sys.executable, PATCHER, "deploy", site, unmarked,
+                         "--pristine", PRISTINE])
+        check("deploy refuses a patched worker with no chunk stamp", code != 0,
+              f"exit {code}: {out.strip()[:300]}")
+        check("and says it is a leftover from an older build", "no chunk stamp" in out,
+              out.strip()[:400])
+        check("nothing was installed",
+              not os.path.exists(os.path.join(site, "assets", "javascripts", "workers",
+                                              hash_name(unmarked))),
+              "an unprovenanced worker was installed")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        # 4. the patch step itself must not leave a previous output behind when it
+        #    fails: that file is what a later deploy would install
+        stale = os.path.join(tmp, "out.min.js")
+        with open(stale, "w", encoding="utf-8", newline="") as handle:
+            handle.write("left over from the previous build")
+        code, out = run([sys.executable, PATCHER, "patch",
+                         os.path.join(FIXTURES, "worker.drifted.min.js"), stale])
+        check("a failed patch exits non-zero", code != 0, f"exit {code}")
+        check("a failed patch removes the previous build's output",
+              not os.path.exists(stale),
+              "the stale patched worker is still there for deploy to install")
+        # and the deploy that then runs must refuse by name, not crash
+        site = make_site(tmp, PRISTINE, {"index.html": pristine_name}, index_src=REPO_INDEX)
+        code, out = run([sys.executable, PATCHER, "deploy", site, stale,
+                         "--pristine", PRISTINE])
+        check("deploy refuses when there is no patched worker to install", code != 0,
+              f"exit {code}: {out.strip()[:300]}")
+        check("and says the patch step did not produce one",
+              "the patch step did not produce one" in out and "Traceback" not in out,
+              out.strip()[:400])
+
+
 def main():
     for required in (PRISTINE, PATCHED, REPO_INDEX):
         if not os.path.exists(required):
@@ -272,6 +379,63 @@ def main():
             "an output file was written for a failed patch",
         )
 
+    print("\nthe two anchors the infix stage added must fail the audit by name")
+    for fixture, anchor, others in (
+        ("worker.drifted-infix.min.js", "infix-plugin", None),
+        ("worker.drifted-hl.min.js", "hl-narrow", "1 of 5 anchors"),
+    ):
+        path = os.path.join(FIXTURES, fixture)
+        code, out = run([sys.executable, PATCHER, "check", path])
+        check(f"anchor audit exits non-zero on {fixture}", code != 0, f"exit {code}: {out.strip()[:300]}")
+        check(f"anchor audit names the {anchor} anchor", anchor in out, out.strip()[:400])
+        if others:
+            check(f"{fixture} drifts that anchor alone", others in out, out.strip()[:300])
+        with tempfile.TemporaryDirectory() as tmp:
+            out_path = os.path.join(tmp, "out.min.js")
+            code, out = run([sys.executable, PATCHER, "patch", path, out_path])
+            check(f"patch exits non-zero on {fixture}", code != 0, f"exit {code}")
+            check(f"patch names {anchor} on {fixture}", anchor in out, out.strip()[:300])
+            check(f"patch leaves no output file for the {anchor} drift",
+                  not os.path.exists(out_path), "an output file was written for a failed patch")
+
+    print("\nworker.no-infix.min.js: an infix stage that never runs must be caught")
+    code, out = guard_against("worker.no-infix.min.js")
+    check("guard exits non-zero when the infix stage adds nothing", code != 0, f"exit {code}")
+    check("guard says the infix stage is not adding matches",
+          "infix stage is not adding matches" in out, out.strip()[:400])
+    check("guard also says the page containing the typed fragment never appears",
+          "do not put the page that contains them on page 1" in out, out.strip()[:400])
+
+    print("\nworker.no-hlnarrow.min.js: an interior match marked as a whole word must be caught")
+    code, out = guard_against("worker.no-hlnarrow.min.js")
+    check("guard exits non-zero when marks are not narrowed", code != 0, f"exit {code}")
+    check("guard reports marks that miss the typed characters",
+          "no mark covering exactly the typed characters" in out, out.strip()[:400])
+    # the guard's report is JSON, so the quotes inside the message are escaped
+    check("and names the flagship raft case",
+          r'mark for \"raft\" on EngineerCraft/ is' in out, out.strip()[:400])
+    # the defect this fixture reproduces at large: a multi-word query whose mark
+    # length is taken from the wrong word ("supercruise exit" marking "Supe"). The
+    # 17 full-title queries are pinned by name so the class cannot come back.
+    check("guard names the full-title mark fixtures it lost",
+          "full-title mark fixtures pass" in out and "supercruise exit" in out,
+          out.strip()[:600])
+    check("guard reports the truncated marks as lost query-word coverage",
+          "are no longer marked" in out, out.strip()[:600])
+
+    print("\nworker.widehl.min.js: a mark that widens must be caught by name")
+    code, out = guard_against("worker.widehl.min.js")
+    check("guard exits non-zero when a mark widens", code != 0, f"exit {code}")
+    check("guard says a mark is wider than anything the shipped worker marked",
+          "wider than anything the shipped worker marked" in out, out.strip()[:500])
+    check("and names the row it widened on", "ModuleBuyAndStore/" in out, out.strip()[:500])
+
+    print("\nworker.losthits.min.js: a patch that drops hits must be caught")
+    code, out = guard_against("worker.losthits.min.js")
+    check("guard exits non-zero when hits are lost", code != 0, f"exit {code}")
+    check("guard reports the lost hits by name",
+          "found by the shipped worker and are missing after the patch" in out, out.strip()[:400])
+
     print("\nworker.silent.min.js: a patch that throws internally must not pass quietly")
     code, out = guard_against("worker.silent.min.js")
     check("guard exits non-zero on the silently failing patch", code != 0, f"exit {code}")
@@ -284,9 +448,12 @@ def main():
     print("\nworker.wrongslot.min.js: sorting after pagination must be caught")
     code, out = guard_against("worker.wrongslot.min.js")
     check("guard exits non-zero on the wrong-slot patch", code != 0, f"exit {code}")
+    # the old proof - "a sort after the cut can never change which hits are on
+    # page 1" - no longer separates the two, because the infix stage changes page
+    # membership on its own. The tier sequence across the page boundary does.
     check(
-        "guard says the sort is not running before the page is cut",
-        "not running before the page is cut" in out,
+        "guard says the tier order breaks across the page boundary",
+        "tier order breaks across the page boundary" in out,
         out.strip()[:400],
     )
 
@@ -326,8 +493,48 @@ def main():
             check("the safety sweep times out instead of hanging", code != 0, f"exit {code}")
             check("and names the timeout", "never replied" in out, out.strip()[:300])
 
+            code, out = run(["node", PERF, "--worker", hung, "--patched", PATCHED,
+                             "--timeout", "1500"])
+            check("the performance check times out instead of hanging", code != 0, f"exit {code}")
+            check("and names the timeout", "never replied" in out, out.strip()[:300])
+
+    print("\nperf check: it must pass the real patch and fail a patch that got slow")
+    code, out = run(["node", PERF])
+    check("the real patched worker passes the performance check", code == 0, out.strip()[:400])
+    code, out = run(["node", PERF, "--patched", os.path.join(FIXTURES, "worker.slow.min.js")])
+    check("a patch that slows a long query fails the performance check", code != 0,
+          f"exit {code}: {out.strip()[:300]}")
+    check("and names the 200-token query it tripped on", "200-token query" in out,
+          out.strip()[:400])
+    # the cap proof reads the worker's own counters, so a patch whose infix stage
+    # never runs fails it as well - the cap cannot be proven from the source alone
+    code, out = run(["node", PERF, "--patched", os.path.join(FIXTURES, "worker.no-infix.min.js")])
+    check("a patch whose infix stage never runs fails the cap proof", code != 0,
+          f"exit {code}: {out.strip()[:300]}")
+    check("and says the work cap is not being enforced",
+          "work cap is not being enforced" in out, out.strip()[:400])
+    # the gate normalises the allowance by the extra documents the patch scores, so
+    # it must still catch a slowdown on queries that gain nothing. worker.slow40x
+    # is a flat 40 ms on every short query: no extra hits, so no extra allowance.
+    code, out = run(["node", PERF, "--patched", os.path.join(FIXTURES, "worker.slow40x.min.js")])
+    check("a flat 40x slowdown on short queries fails the performance check", code != 0,
+          f"exit {code}: {out.strip()[:300]}")
+    check("and the refusal is the per-query gate, naming a real-corpus query",
+          "is allowed" in out and "real queries" in out, out.strip()[:500])
+    # the corpora must be real: without a floor, a build that never ran
+    # `make generate` gets a vacuous perf pass over a handful of documents
+    with tempfile.TemporaryDirectory() as tmp:
+        tiny = tiny_index(os.path.join(tmp, "search.json"))
+        code, out = run(["node", PERF, "--index", tiny])
+        check("the performance check refuses an index too small to time", code != 0,
+              f"exit {code}: {out.strip()[:300]}")
+        check("and says to run make generate", "make generate" in out, out.strip()[:300])
+
     print("\ndeploy: it must refuse a site it does not understand, and migrate one it does")
     deploy_cases()
+
+    print("\nprovenance: a patched worker must name the chunk it came from")
+    stamp_cases()
 
     if failures:
         print(f"\n{len(failures)} check(s) failed")

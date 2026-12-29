@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Build-time patch of Zensical's shipped search worker: match-tier ordering.
+"""Build-time patch of Zensical's shipped search worker: match tiers + infix matching.
 
-The patch (scripts/search/tier_patch.js) orders search results: exact word
-matches first, then prefix matches, then spelling-correction matches, and pushes
-matches that only hit body text below matches that hit the title or the path.
+The patch (scripts/search/tier_patch.js) makes a query that lands inside a word
+(`raft` in EngineerCraft) a real match, orders results exact > prefix > infix >
+spelling-correction, pushes matches that only hit body text below matches that hit
+the title or the path, and moves the highlight mark onto exactly the characters
+that were typed.
 
 Usage (paths are relative to wherever the build put things; the Makefile passes
 them):
@@ -13,12 +15,17 @@ them):
 
 Every anchor must be present EXACTLY ONCE. Anything else is a hard build failure
 (exit 1) - the build never produces an un-patched or half-patched worker, and a
-failed patch never leaves an output file behind.
+failed patch never leaves an output file behind: `patch` deletes any previous
+output before it starts, so a failed step cannot leave last build's patched worker
+for the next deploy to install. The patched output also carries a comment naming
+the sha256 of the chunk it was built from, and `deploy` asserts that stamp.
 
 `deploy` refuses (exit 1, site untouched) unless: the worker in the site hashes to
 the name it is filed under, it is the exact file the patched one was built from,
-the anchor audit passes against the site's own worker, and the behavioural guard
-passes against that worker and the `search.json` inside the site being deployed.
+the patched one carries the stamp of the chunk now in the repo, the anchor audit
+passes against the site's own worker, and BOTH the behavioural guard and the
+performance gate pass against that worker and the `search.json` inside the site
+being deployed.
 It then installs the
 new bytes, rewrites every reference in every file type, and only deletes the
 superseded worker once no reference points at it. The final scan covers every
@@ -43,8 +50,13 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-# the behavioural guard, re-run from inside `deploy` so it cannot be skipped
+# the behavioural guard and the performance gate, both re-run from inside `deploy`
+# so neither can be skipped by `make -i`, `make -k` or a hand-invoked deploy
 GUARD = os.path.join(HERE, "guard_search_order.mjs")
+PERF = os.path.join(HERE, "perf_check.mjs")
+# the stamp written into the patched worker, naming the chunk it came from
+STAMP_PREFIX = "/*__chunk_sha256__:"
+STAMP_RE = re.compile(r"/\*__chunk_sha256__:([0-9a-f]{12})\*/")
 # Zensical's worker name, matched byte-wise when scanning the built site (every
 # file type) and as text when matching file names
 WORKER_NAME = re.compile(rb"search\.[0-9a-f]{8}\.min\.js")
@@ -67,11 +79,34 @@ ANCHORS = [
         "expansion/fuzzy plugins rewrite the query, so the raw input is still there",
     ),
     (
+        # MUST come after capture-plugin: this needle is a substring of the
+        # capture-plugin needle, so applying it first would consume that anchor and
+        # the audit above (run on the unpatched bundle) would no longer match the
+        # text being replaced.
+        "infix-plugin",
+        "le(),ce(),ae(",
+        lambda hit, chunk: "le(),ce(),__infixOf(),ae(",
+        "after the expansion (prefix) and fuzzy plugins and before the index plugin: "
+        "the infix scan merges its matches into the same query values, so a hit the "
+        "engine already found cannot be lost",
+    ),
+    (
         "order-plugin",
         "we({handler:Me,size:10})",
         lambda hit, chunk: "__tierOrder()," + hit,
         "the pagination plugin: the tier sort must run after the order plugin's "
         "sort and before the page is cut",
+    ),
+    (
+        # the last plugin in the list: the `]` of `]})` closes the plugin array, so
+        # the mark-narrowing plugin is inserted immediately before it and therefore
+        # runs after the shipped highlight plugin and after the bundle's own
+        # range-weight mapping
+        "hl-narrow",
+        "i.value=a[i.value]})})}})]})",
+        lambda hit, chunk: hit[:-3] + ",__hlNarrow()" + hit[-3:],
+        "the end of the highlight plugin's range-weight mapping: the only place the "
+        "final highlight ranges are visible before they are posted to the page",
     ),
 ]
 
@@ -82,18 +117,37 @@ class AnchorDrift(Exception):
 
 
 def audit(src):
-    report = []
+    """Report every anchor that is not exactly-once, not just the first: after a
+    Zensical upgrade several of them move at once, and re-deriving them one build
+    at a time wastes a release."""
+    report, drifted = [], []
     for name, needle, _, why in ANCHORS:
         count = src.count(needle)
         if count != 1:
-            raise AnchorDrift(
-                f"anchor {name!r} occurred {count} time(s), expected exactly 1.\n"
-                f"  needle: {needle}\n  why: {why}\n"
-                f"  the worker bundle changed shape; re-derive the patch against "
-                f"this release before shipping it."
-            )
-        report.append((name, count, needle))
+            drifted.append((name, count, needle, why))
+        else:
+            report.append((name, count, needle))
+    if drifted:
+        detail = "\n".join(
+            f"  anchor {name!r} occurred {count} time(s), expected exactly 1.\n"
+            f"    needle: {needle}\n"
+            f"    why: {why}"
+            for name, count, needle, why in drifted
+        )
+        raise AnchorDrift(
+            f"{len(drifted)} of {len(ANCHORS)} anchors no longer match this bundle.\n"
+            f"{detail}\n"
+            f"  the worker bundle changed shape; re-derive the patch against this "
+            f"release before shipping it."
+        )
     return report
+
+
+def chunk_stamp(chunk):
+    """Name the chunk that produced a patched worker, so `deploy` can prove the
+    bytes it is installing came from the chunk in the repo right now - not from a
+    previous build that left its output file behind."""
+    return hashlib.sha256(chunk.encode("utf-8")).hexdigest()[:12]
 
 
 def patch(src, chunk):
@@ -103,25 +157,65 @@ def patch(src, chunk):
             "the chunk still carries the mode switch; only one tier rule is shipped, "
             "and a branch the build never runs must not be in the deployed worker"
         )
+    # stamped into the output at the definitions anchor, which is where the chunk
+    # itself lands: a comment, so it cannot change behaviour, and it survives into
+    # the deployed file for `deploy` to check
+    stamp = f"{STAMP_PREFIX}{chunk_stamp(chunk)}*/"
+    chunk = stamp + chunk
     out = src
     for _name, needle, build, _why in ANCHORS:
         out = out.replace(needle, build(needle, chunk), 1)
         chunk = ""  # the chunk is only injected once, at the definitions anchor
     markers = (
+        stamp,
         "plugins:[__tierCapture(),",
+        "le(),ce(),__infixOf(),ae(",
         "__tierOrder(),we({handler:Me",
+        ",__hlNarrow()]})",
         "function __tierApply(",
-        # the swallowed-error recorder: without it a runtime error in the tier
-        # sort would degrade to unpatched ordering with nothing to show for it
+        "function __infixOf(",
+        "function __hlNarrow(",
+        # the work cap on the infix scan is a build-time promise, not a runtime
+        # discovery: a patch that silently drops it makes cost O(dictionary * words)
+        "var __infixWordCap=8;",
+        # the swallowed-error recorder: without it a runtime error in the tier sort
+        # or the infix scan would degrade to unpatched behaviour with nothing to
+        # show for it
         "function __tierRecord(",
-        "catch(t){__tierRecord(t)}",
     )
     for marker in markers:
         if out.count(marker) != 1:
             raise AnchorDrift(f"post-patch self-check failed: {marker!r} not unique")
+    # every try/catch in the chunk must report to the recorder. The chunk has more
+    # guarded sites than the tier-only version did, so this is a floor, not an
+    # exact count - lowering it below 4 means a catch was made silent again.
+    recorders = out.count("catch(t){__tierRecord(t)}")
+    if recorders < 4:
+        raise AnchorDrift(
+            f"post-patch self-check failed: only {recorders} recorded catch(es), expected "
+            f"at least 4 - a swallowed error would degrade search invisibly"
+        )
+    # the hl-narrow anchor sits on `a[i.value]`; a needle drift could land the call
+    # inside that index expression instead of in the plugin list
+    if "a[i.value,__hlNarrow()]" in out:
+        raise AnchorDrift(
+            "post-patch self-check failed: __hlNarrow() landed inside the range-weight "
+            "index instead of the plugin list"
+        )
     if len(out) <= len(src):
         raise AnchorDrift("post-patch self-check failed: output is not larger than input")
     return out
+
+
+def stamped_chunk(path):
+    """The chunk stamp inside a patched worker, or None if it has none. A worker
+    without a stamp is an older build's output: its provenance cannot be checked,
+    so it must not be installed."""
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        found = STAMP_RE.findall(handle.read())
+    if len(found) != 1:
+        return None
+    return found[0]
 
 
 def content_hash_name(path):
@@ -248,7 +342,40 @@ def run_guard(site_dir, pristine_path, patched_path):
         )
 
 
-def deploy(site_dir, patched_path, pristine_path):
+def run_perf(site_dir, pristine_path, patched_path):
+    """Re-run the performance gate from inside the deploy, for the same reason as
+    the guard and with the same worker/index arguments: a worker the perf gate
+    rejects must not install just because the caller went straight to deploy."""
+    if not os.path.exists(PERF):
+        raise DeployError(f"no performance gate at {PERF}")
+    index_path = os.path.abspath(os.path.join(site_dir, "search.json"))
+    if not os.path.exists(index_path):
+        raise DeployError(
+            f"no search index at {index_path}: the site being deployed has no index to "
+            f"time the worker against, so the performance gate cannot run. Nothing was changed."
+        )
+    try:
+        proc = subprocess.run(
+            [
+                "node", PERF,
+                "--index", index_path,
+                "--worker", os.path.abspath(pristine_path),
+                "--patched", os.path.abspath(patched_path),
+            ],
+            capture_output=True,
+            text=True,
+        )
+    except OSError as exc:
+        raise DeployError(f"cannot run the performance gate (is node installed?): {exc}")
+    if proc.returncode != 0:
+        raise DeployError(
+            f"the performance gate did not pass for the worker being installed against "
+            f"{os.path.relpath(index_path, site_dir)} of the site being deployed:\n"
+            + (proc.stdout + proc.stderr).strip()
+        )
+
+
+def deploy(site_dir, patched_path, pristine_path, chunk_path):
     """Install the patched worker under its real content hash and repoint every
     reference at it, so a browser that cached the old file cannot be served the
     new one under the old name.
@@ -281,7 +408,36 @@ def deploy(site_dir, patched_path, pristine_path):
             f"no pristine worker at {pristine_path}: run `make patch-search` first - "
             f"the guard needs the unpatched worker to compare against"
         )
+    if not os.path.exists(patched_path):
+        raise DeployError(
+            f"no patched worker at {patched_path}: the patch step did not produce one (it "
+            f"removes any previous output before it starts, so a failed patch leaves "
+            f"nothing to install). Run `make patch-search`; nothing was changed."
+        )
     new_name = content_hash_name(patched_path)
+
+    # Provenance, stated by the artifact rather than inferred from a hash chain:
+    # the patched worker names the chunk it was built from. Without this, a patch
+    # step that failed after refreshing the pristine copy leaves the PREVIOUS
+    # build's patched worker in place, and the pristine-hash comparison below would
+    # happily install it.
+    if not os.path.exists(chunk_path):
+        raise DeployError(f"no patch chunk at {chunk_path}: cannot check what the patched worker was built from")
+    want = chunk_stamp(open(chunk_path, encoding="utf-8").read())
+    got = stamped_chunk(patched_path)
+    if got is None:
+        raise DeployError(
+            f"{os.path.basename(patched_path)} carries no chunk stamp, so it was not produced by "
+            f"this version of patch_worker.py - it is a leftover from an older build. Run "
+            f"`make patch-search` and try again; nothing was changed."
+        )
+    if got != want:
+        raise DeployError(
+            f"{os.path.basename(patched_path)} was built from chunk {got}, but the chunk in the repo "
+            f"({os.path.relpath(chunk_path, REPO)}) is {want}: the patched worker is stale, from before "
+            f"the last change to {os.path.basename(chunk_path)}. Run `make patch-search` and try again; "
+            f"nothing was changed."
+        )
 
     if new_name != site_name:
         # the patched worker must have been built from the worker the site holds now
@@ -297,6 +453,7 @@ def deploy(site_dir, patched_path, pristine_path):
         with open(site_path, encoding="utf-8") as handle:
             audit(handle.read())
         run_guard(site_dir, pristine_path, patched_path)
+        run_perf(site_dir, pristine_path, patched_path)
         new_path = os.path.join(workers, new_name)
         shutil.copyfile(patched_path, new_path)
         with open(new_path, "rb") as deployed, open(patched_path, "rb") as guarded:
@@ -310,6 +467,7 @@ def deploy(site_dir, patched_path, pristine_path):
         # still have to agree: a site left half-migrated by an interrupted deploy
         # is a build failure, and repairing it here would hide that interruption.
         run_guard(site_dir, pristine_path, site_path)
+        run_perf(site_dir, pristine_path, site_path)
         total, touched = 0, 0
     else:
         # references move before the old worker is removed, never after
@@ -365,7 +523,7 @@ def main(argv):
         if not args.second:
             raise SystemExit("error: deploy needs the patched worker path")
         try:
-            deploy(args.path, args.second, args.pristine)
+            deploy(args.path, args.second, args.pristine, args.chunk)
         except (AnchorDrift, DeployError) as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 1
@@ -383,6 +541,12 @@ def main(argv):
     if args.command == "patch":
         if not args.second:
             raise SystemExit("error: patch needs an output path")
+        # Remove the previous output BEFORE doing any work. A patch that fails on
+        # anchor drift must leave nothing behind: if the last build's patched worker
+        # is still sitting there, the next deploy has a stale artifact to install.
+        if os.path.exists(args.second):
+            os.remove(args.second)
+            print(f"removed stale {args.second} before patching")
         chunk = open(args.chunk, encoding="utf-8").read()
         try:
             out = patch(src, chunk)

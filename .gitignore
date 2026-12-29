@@ -1,6 +1,11 @@
 
 # Build output
 site
+# Other build output: a second site render and installed JS dependencies. Neither
+# is tracked, and both are large enough that a blanket `git add` would commit them;
+# typos also scans them and reports thousands of false hits in minified bundles.
+dist/
+node_modules/
 
 # Scratch copies the search-worker patch works on (see the patch-search target)
 .build/

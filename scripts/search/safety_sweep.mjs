@@ -1,5 +1,7 @@
 // Failure safety: the patched worker must never throw where the shipped one does
-// not, and must return the same hit SET for every input.
+// not, and must never lose a hit the shipped one returns. It may return MORE hits
+// - that is what interior matching is for - so the comparison is a superset check
+// over the whole result set, not set identity.
 // Covers empty input, single characters, non-ASCII, very long input, punctuation
 // only, and malformed payloads.
 //
@@ -111,6 +113,14 @@ const inputs = [
   "   craft   ", "\n\r craft \t\n",
   "craft".repeat(1) + "\u0000",
   "🚀craft", "craft🚀",
+  // interior fragments: the inputs the infix stage exists for, plus the shapes
+  // most likely to break a dictionary scan (2 chars, a fragment that matches
+  // nothing, a fragment of a word that only appears inside markup, and queries
+  // whose words overflow the infix work cap)
+  "raft", "aft", "craf", "ft", "ngineer", "ackpac", "arcri", "omodul", "zzzq",
+  "engineercraftcraft",
+  "raft raft raft raft raft raft raft raft raft raft raft raft",
+  Array(30).fill("aft").join(" "),
 ];
 
 const payloads = [
@@ -127,11 +137,19 @@ const payloads = [
   { label: "pre-parsed input", data: { input: { type: "operator", data: { operator: "and", operands: [{ type: "value", data: { field: "*", value: "craft" } }] } }, filter } },
 ];
 
-let n = 0, mismatchErr = 0, setDiff = 0, orderChanged = 0, bothErr = 0, patchedOnlyErr = 0, shippedOnly = 0;
+let n = 0, lost = 0, lostInputs = 0, gained = 0, orderChanged = 0, bothErr = 0, patchedOnlyErr = 0, shippedOnly = 0;
 // the sweep is only worth running if it actually gets hits: a harness bug that
 // hands the worker a poisoned payload makes every comparison trivially equal
 let answered = 0, withHits = 0, totalHits = 0;
 const problems = [];
+// every hit the shipped worker returns must still be there, over the WHOLE result
+// set; extra hits are the point of the patch, so they are counted, not failed on
+function compare(label, sa, sb) {
+  const missing = sa.filter((id) => !sb.includes(id));
+  const extra = sb.filter((id) => !sa.includes(id));
+  lost += missing.length; gained += extra.length;
+  if (missing.length) { lostInputs++; problems.push(`${label}: LOST ${missing.length} hit(s) the shipped worker returns (${missing.length} of ${sa.length})`); }
+}
 for (const input of inputs) {
   const a = await run(base, { input, filter });
   const b = await run(pat, { input, filter });
@@ -145,7 +163,7 @@ for (const input of inputs) {
     if (a.ids.length) { withHits++; totalHits += a.total ?? a.ids.length; }
     const fa = await run(baseBig, { input, filter }), fb = await run(patBig, { input, filter });
     const sa = [...fa.ids].sort((x, y) => x - y), sb = [...fb.ids].sort((x, y) => x - y);
-    if (sa.join() !== sb.join()) { setDiff++; problems.push(`${label}: FULL hit set differs ${sa.length} vs ${sb.length}`); }
+    compare(label, sa, sb);
     if (a.ids.join() !== b.ids.join()) orderChanged++;
   }
 }
@@ -158,10 +176,13 @@ for (const p of payloads) {
   else if (a.err && !b.err) { shippedOnly++; problems.push(`${p.label}: shipped errored (${a.err}), patched did not`); }
   else {
     const sa = [...a.ids].sort((x, y) => x - y), sb = [...b.ids].sort((x, y) => x - y);
-    if (sa.join() !== sb.join()) { setDiff++; problems.push(`${p.label}: hit set differs`); }
+    compare(p.label, sa, sb);
     if (a.ids.join() !== b.ids.join()) orderChanged++;
   }
 }
+// the patch's own catch blocks must stay silent on hostile input too: a swallowed
+// error means the patch stopped working without anything saying so
+const swallowed = pat.ctx.self.__tierErrors || [];
 const summary = {
   inputs: n,
   answered,
@@ -170,8 +191,11 @@ const summary = {
   bothErrored: bothErr,
   patchedOnlyErrored: patchedOnlyErr,
   shippedOnlyErrored: problems.filter((p) => /shipped errored/.test(p)).length,
-  hitSetDifferences: setDiff,
+  hitsLost: lost,
+  hitsLostInputs: lostInputs,
+  hitsGained: gained,
   orderChanged,
+  swallowedErrors: swallowed.length,
   problems,
 };
 console.log(JSON.stringify(summary, null, 1));
@@ -182,7 +206,7 @@ if (answered === 0 || withHits < 10 || totalHits < 100) {
   console.error(`SAFETY SWEEP NOT MEANINGFUL: ${answered} answered, ${withHits} with hits, ${totalHits} hits total`);
   process.exit(1);
 }
-if (patchedOnlyErr > 0 || setDiff > 0) {
-  console.error("SAFETY SWEEP FAILED: the patch throws or changes the hit set");
+if (patchedOnlyErr > 0 || lost > 0 || swallowed.length > 0) {
+  console.error(`SAFETY SWEEP FAILED: the patch throws (${patchedOnlyErr}), loses hits (${lost}) or swallows internal errors (${swallowed.length}: ${swallowed.slice(0, 3).join(" | ")})`);
   process.exit(1);
 }
