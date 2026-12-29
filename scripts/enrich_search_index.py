@@ -7,20 +7,32 @@ pages are also findable when a visitor types a word from the middle of a joined
 CamelCase name (e.g. "craft" finds EngineerCraft), while the joined name itself
 keeps matching exactly as before.
 
-For every top-level entry whose title splits into two or more usable words, the
-words are appended to the indexed title inside a <span style="display:none">
-element. The search worker indexes them (they are text nodes, and the title
-field carries the highest search weight), while the result renderer emits them
-hidden, so the visible result title is unchanged. Findability by a word part is
-a ranking outcome, not a guarantee: the page has to outrank other matches to
-appear in the first result page.
+For every top-level entry whose title splits into two or more usable words, a
+hidden space is inserted at the CamelCase boundaries inside the title:
+"BuyAmmo" becomes "Buy<span style="display:none"> </span>Ammo". The search worker
+indexes the text runs of a title field, so the words become real terms of the
+title ("Buy" and "Ammo"), while the renderer emits the separator inside a
+display:none element: the visible result title is exactly the original title,
+character for character, and the engine's own highlight lands on the visible
+characters of the name.
 
-Words shorter than MIN_WORD_LENGTH, and the words in STOPWORDS, are skipped:
-they would be injected into the highest-weighted field and shuffle the ranking
-of unrelated queries.
+A boundary is only separated when the word that follows it is usable. The word
+before a separator keeps its joined form as a term ("SearchAnd" for
+SearchAndRescue), which the worker's prefix expansion still matches, so the
+joined name and its prefix keep matching while stop words ("And", "To", "A")
+never become terms of the title.
 
-Idempotent: entries that already carry the marker are left untouched, and when
-nothing needs changing the file is not rewritten at all.
+Words shorter than MIN_WORD_LENGTH, and the words in STOPWORDS, are never made
+into terms: they would be injected into the highest-weighted field and shuffle
+the ranking of unrelated queries.
+
+Findability by a word part is a ranking outcome, not a guarantee: the page has
+to outrank other matches to appear in the first result page.
+
+Idempotent: any markup this script injected in an earlier run (including the
+older design that appended the words at the end) is removed first and then
+re-applied, so running it twice is a no-op, and when nothing needs changing the
+file is not rewritten at all.
 
 Failure handling:
   * a missing file, or one that is not valid JSON, is a build fault -> exit
@@ -47,7 +59,12 @@ import os
 import sys
 import tempfile
 
-MARKER = '<span style="display:none">'
+# A CamelCase boundary marker: a space the search worker indexes as a word
+# separator and the result renderer hides, so the visible title is unchanged.
+SEPARATOR = '<span style="display:none"> </span>'
+# The design this script replaced (words appended after the title). Titles still
+# carrying it are rewritten in the current design instead of being skipped.
+LEGACY_MARKER = '<span style="display:none">'
 
 MIN_WORD_LENGTH = 3
 # Short upper-case runs are acronyms (FC, ID, SRV, FSD, PVP), not noise, so they
@@ -68,16 +85,15 @@ class MarkupTitleError(Exception):
     """A title carries markup; splitting it would inject markup into the index."""
 
 
-def split_camel(title: str) -> list[str]:
-    """Split a joined CamelCase title into words.
+def camel_boundaries(title: str) -> list[int]:
+    """The offsets in `title` where one CamelCase word ends and the next begins.
 
     Boundaries: lower-case or digit followed by upper-case (EngineerCraft ->
     Engineer, Craft), and the end of an acronym run before a word (FSDJump ->
     FSD, Jump). Uses str.islower()/str.isupper(), so accented lower-case letters
     are handled too: a name like CaféCraft splits into Café and Craft.
     """
-    words = []
-    start = 0
+    boundaries = []
     for position in range(1, len(title)):
         previous = title[position - 1]
         current = title[position]
@@ -85,28 +101,62 @@ def split_camel(title: str) -> list[str]:
         if not boundary and previous.isupper() and current.isupper():
             boundary = position + 1 < len(title) and title[position + 1].islower()
         if boundary:
-            words.append(title[start:position])
-            start = position
-    words.append(title[start:])
-    return [word for word in words if word]
+            boundaries.append(position)
+    return boundaries
+
+
+def split_camel(title: str) -> list[str]:
+    """Split a joined CamelCase title into words."""
+    cuts = [0, *camel_boundaries(title), len(title)]
+    return [title[start:end] for start, end in zip(cuts, cuts[1:]) if end > start]
+
+
+def usable(word: str) -> bool:
+    """Whether a word is worth making into a term of the highest-weighted field."""
+    return word.lower() not in STOPWORDS and (
+        len(word) >= MIN_WORD_LENGTH
+        or (word.isupper() and len(word) >= MIN_ACRONYM_LENGTH)
+    )
 
 
 def camel_words(title: str) -> list[str]:
     """The usable word parts of a title; [] when there is nothing worth adding."""
-    if MARKER in title:
-        return []
     if "<" in title or ">" in title:
         raise MarkupTitleError(f"title {title!r} contains markup")
-    words = [
-        word
-        for word in split_camel(title)
-        if word.lower() not in STOPWORDS
-        and (
-            len(word) >= MIN_WORD_LENGTH
-            or (word.isupper() and len(word) >= MIN_ACRONYM_LENGTH)
-        )
-    ]
+    words = [word for word in split_camel(title) if usable(word)]
     return words if len(words) > 1 else []
+
+
+def strip_injected(title: str) -> str:
+    """Remove markup this script injected in an earlier run, either design.
+
+    SEPARATOR starts with LEGACY_MARKER, so the separators go first.
+    """
+    title = title.replace(SEPARATOR, "")
+    position = title.find(LEGACY_MARKER)
+    if position != -1:
+        title = title[:position].rstrip()
+    return title
+
+
+def inject_separators(title: str) -> str:
+    """Insert a hidden space at every boundary followed by a usable word.
+
+    The word before a boundary keeps its joined form, so "SearchAndRescue" gains
+    the term "Rescue" without "And" becoming a term of the title, and the prefix
+    "SearchAnd" is still reachable by prefix expansion.
+    """
+    boundaries = camel_boundaries(title)
+    if not boundaries:
+        return title
+    words = split_camel(title)
+    result = ""
+    last = 0
+    for index, position in enumerate(boundaries):
+        if usable(words[index + 1]):
+            result += title[last:position] + SEPARATOR
+            last = position
+    return result + title[last:]
 
 
 def read_index(path: str) -> object:
@@ -160,11 +210,12 @@ def index_items(path: str, data: object) -> list:
 
 
 def enrich(path: str, items: list) -> tuple[int, int]:
-    """Append the word parts to every top-level title, in place.
+    """Separate the CamelCase words of every top-level title, in place.
 
     Returns (enriched count, skipped count). A title this script cannot split is
     reported and skipped on its own: one unexpected title costs one page, not the
-    whole feature.
+    whole feature. Any markup injected by an earlier run is removed first, so a
+    title is rewritten only when the current design would give it something new.
     """
     changed = 0
     skipped = 0
@@ -174,8 +225,9 @@ def enrich(path: str, items: list) -> tuple[int, int]:
         title = item.get("title")
         if not isinstance(title, str):
             continue
+        plain = strip_injected(title)
         try:
-            words = camel_words(title)
+            words = camel_words(plain)
         except MarkupTitleError as exc:
             skipped += 1
             print(
@@ -184,10 +236,10 @@ def enrich(path: str, items: list) -> tuple[int, int]:
                 file=sys.stderr,
             )
             continue
-        if not words:
-            continue
-        item["title"] = f'{title} {MARKER}{" ".join(words)}</span>'
-        changed += 1
+        enriched = inject_separators(plain) if words else plain
+        if enriched != title:
+            item["title"] = enriched
+            changed += 1
     return changed, skipped
 
 
